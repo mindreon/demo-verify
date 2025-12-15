@@ -1,93 +1,190 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# 显示执行过程
-set -ex
+set -Eeuo pipefail
 
-TARGET_REGISTRY="harbor.mindreon.com/ops"
+TARGET_PREFIX="${TARGET_PREFIX:-harbor.mindreon.com/ops}"
+MODE="auto" # auto|imagetools|classic
+FILE=""
+DRY_RUN=0
+TRACE=0
+STRIP_REGISTRY=0
 
 usage() {
-  echo "Usage:"
-  echo "  $0 <image>           # Sync single image"
-  echo "  $0 -f <file>         # Sync images from file"
-  exit 1
+  cat <<'EOF'
+Usage:
+  sync_image.sh [options] <src> [dst]
+  sync_image.sh [options] -f <images.json>
+
+Options:
+  -f <file>   Read images from JSON file
+  -t <prefix> Default destination prefix (e.g. harbor.example.com/ops)
+  -m <mode>   Copy mode: auto | imagetools | classic
+  -n          Dry-run (print commands only)
+  -v          Trace commands (set -x)
+  -s          Strip source registry when auto-generating dst
+  -h          Help
+
+JSON format:
+  - Root can be an array, or an object with "images"
+  - Each item can be a string (src) or object {"src": "...", "dst": "..."}
+EOF
 }
 
-# 去掉首尾空格
-trim() {
-  echo "$1" | sed 's/^[ \t]*//;s/[ \t]*$//'
-}
+log() { printf '%s\n' "$*" >&2; }
+die() { log "Error: $*"; exit 1; }
 
-# 判断是否合法镜像名
-is_valid_image() {
-  local IMG="$1"
+trim() { echo "$1" | sed 's/^[ \t]*//;s/[ \t]*$//'; }
 
-  # 必须包含 ":" 或 "/"
-  if [[ "$IMG" != *":"* && "$IMG" != */* ]]; then
-    return 1
-  fi
-
-  # 合法字符检查（注意 "-" 放在最后）
-  if [[ "$IMG" =~ ^[a-zA-Z0-9._\/:-]+$ ]]; then
+run() {
+  if ((DRY_RUN)); then
+    log "+ $*"
     return 0
   fi
-
-  return 1
+  "$@"
 }
 
-sync_image() {
-  local IMAGE="$1"
-  echo "----------------------------------------"
-  echo ">>> Processing: $IMAGE"
-
-  docker pull "$IMAGE"
-  docker tag "$IMAGE" "$TARGET_REGISTRY/$IMAGE"
-  docker push "$TARGET_REGISTRY/$IMAGE"
-
-  echo ">>> Done: $TARGET_REGISTRY/$IMAGE"
-  echo
+have_imagetools() {
+  docker buildx imagetools create --help >/dev/null 2>&1
 }
 
-# 参数为空
-if [ $# -eq 0 ]; then
-  usage
+strip_registry_from_ref() {
+  local ref="$1"
+  local first="${ref%%/*}"
+  if [[ "$ref" == */* ]] && { [[ "$first" == *.* ]] || [[ "$first" == *:* ]] || [[ "$first" == "localhost" ]]; }; then
+    echo "${ref#*/}"
+    return 0
+  fi
+  echo "$ref"
+}
+
+default_dst_for_src() {
+  local src="$1"
+  if [[ "$src" == *"@"* ]]; then
+    die "src uses digest; please provide explicit dst tag: [$src]"
+  fi
+
+  local name="$src"
+  if ((STRIP_REGISTRY)); then
+    name="$(strip_registry_from_ref "$name")"
+  fi
+
+  echo "${TARGET_PREFIX}/${name}"
+}
+
+sync_one() {
+  local src="$1"
+  local dst="$2"
+
+  local mode="$MODE"
+  if [[ "$mode" == "auto" ]]; then
+    if have_imagetools; then
+      mode="imagetools"
+    else
+      mode="classic"
+    fi
+  fi
+
+  log "----------------------------------------"
+  log ">>> ${src}  ->  ${dst}  (mode=${mode})"
+
+  case "$mode" in
+    imagetools)
+      run docker buildx imagetools create --tag "$dst" "$src"
+      ;;
+    classic)
+      run docker pull "$src"
+      run docker tag "$src" "$dst"
+      run docker push "$dst"
+      ;;
+    *)
+      die "unknown mode: $mode (expected auto|imagetools|classic)"
+      ;;
+  esac
+
+  log ">>> Done: ${dst}"
+  log
+}
+
+read_jobs_from_json() {
+  local json_file="$1"
+
+  command -v python3 >/dev/null 2>&1 || die "python3 is required to parse JSON input"
+
+  python3 - "$json_file" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as f:
+    data = json.load(f)
+
+if isinstance(data, dict) and "images" in data:
+    images = data["images"]
+elif isinstance(data, list):
+    images = data
+elif isinstance(data, dict) and ("src" in data or "image" in data):
+    images = [data]
+else:
+    raise SystemExit("invalid JSON: expected array, or object with key 'images'")
+
+if not isinstance(images, list):
+    raise SystemExit("invalid JSON: 'images' must be an array")
+
+for item in images:
+    if isinstance(item, str):
+        src = item.strip()
+        dst = ""
+    elif isinstance(item, dict):
+        src = (item.get("src") or item.get("image") or "").strip()
+        dst = (item.get("dst") or "").strip()
+    else:
+        raise SystemExit("invalid item: expected string or object")
+
+    if not src:
+        raise SystemExit("invalid item: missing 'src' (or string form)")
+
+    sys.stdout.write(src + "\t" + dst + "\n")
+PY
+}
+
+while getopts ":f:t:m:nvsh" opt; do
+  case "$opt" in
+    f) FILE="$OPTARG" ;;
+    t) TARGET_PREFIX="$OPTARG" ;;
+    m) MODE="$OPTARG" ;;
+    n) DRY_RUN=1 ;;
+    v) TRACE=1 ;;
+    s) STRIP_REGISTRY=1 ;;
+    h) usage; exit 0 ;;
+    :) die "option -$OPTARG requires an argument" ;;
+    \?) die "unknown option: -$OPTARG (use -h for help)" ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+if ((TRACE)); then
+  set -x
 fi
 
-# 文件模式
-if [ "$1" = "-f" ]; then
-  [ -z "$2" ] && usage
+command -v docker >/dev/null 2>&1 || die "docker not found in PATH"
 
-  FILE="$2"
-  if [ ! -f "$FILE" ]; then
-    echo "Error: File not found: $FILE"
-    exit 1
-  fi
-
-  # 自动补最后一行缺失换行符 (你遇到的核心问题)
-  if [ -n "$(tail -c1 "$FILE")" ]; then
-    echo "" >> "$FILE"
-  fi
-
-  while IFS= read -r LINE || [ -n "$LINE" ]; do
-    LINE=$(trim "$LINE")
-
-    # 去掉行尾注释
-    LINE=$(echo "$LINE" | sed 's/#.*$//')
-    LINE=$(trim "$LINE")
-
-    # 空行跳过
-    [[ -z "$LINE" ]] && continue
-
-    # 只处理合法镜像名
-    if ! is_valid_image "$LINE"; then
-      echo "Skipping invalid or non-image line: [$LINE]"
-      continue
+if [[ -n "$FILE" ]]; then
+  [[ -f "$FILE" ]] || die "file not found: $FILE"
+  while IFS=$'\t' read -r src dst || [[ -n "${src:-}" ]]; do
+    [[ -z "${src:-}" ]] && continue
+    if [[ -z "${dst:-}" ]]; then
+      dst="$(default_dst_for_src "$src")"
     fi
-
-    sync_image "$LINE"
-  done < "$FILE"
-
+    sync_one "$src" "$dst"
+  done < <(read_jobs_from_json "$FILE")
   exit 0
 fi
 
-# 单镜像模式
-sync_image "$1"
+[[ $# -ge 1 ]] || { usage; exit 1; }
+
+src="$1"
+dst="${2:-}"
+if [[ -z "$dst" ]]; then
+  dst="$(default_dst_for_src "$src")"
+fi
+sync_one "$src" "$dst"
