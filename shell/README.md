@@ -10,10 +10,10 @@
 
 ## 快速开始
 
-- 单镜像同步（默认目标前缀为 `harbor.mindreon.com/ops`）：
-  - `./sync_image.sh docker.io/library/alpine:latest`
-- 指定目标完整引用（等价于“跨仓库 retag/copy”）：
+- 单镜像同步（推荐：显式指定 `dst`，避免写死默认目标仓库）：
   - `./sync_image.sh docker.io/library/alpine:latest registry.example.com/my-project/alpine:latest`
+- 使用目标前缀自动生成 `dst`（需要 `-t` 或 `TARGET_PREFIX`）：
+  - `./sync_image.sh -s -t registry.example.com/my-project docker.io/library/alpine:latest`
 - 从 JSON 文件批量同步：
   - `./sync_image.sh -f images.json`
 
@@ -26,7 +26,7 @@
 ### 选项
 
 - `-f <file>`：从 JSON 文件读取（见下方格式约定）
-- `-t <prefix>`：默认目标前缀（默认：`harbor.mindreon.com/ops`），例如 `harbor.example.com/ops`
+- `-t <prefix>`：用于自动生成 `dst` 的目标前缀（当你未显式提供 `dst` 时必需），例如 `registry.example.com/my-project`
 - `-m <mode>`：复制模式：`auto | imagetools | classic`
   - `auto`：优先 `imagetools`，不可用则回退 `classic`
   - `imagetools`：`docker buildx imagetools create --tag <dst> <src>`
@@ -39,7 +39,7 @@
 ### 环境变量
 
 - `TARGET_PREFIX`：等同于 `-t`，例如：
-  - `TARGET_PREFIX=harbor.example.com/ops ./sync_image.sh python:3.11-slim`
+  - `TARGET_PREFIX=registry.example.com/my-project ./sync_image.sh -s python:3.11-slim`
 
 ## JSON 格式约定（-f）
 
@@ -50,7 +50,7 @@ JSON 支持两种根结构：
 
 每个数组元素（item）支持两种写法：
 
-- 字符串：表示 `src`，`dst` 由 `-t/TARGET_PREFIX` 自动生成
+- 字符串：表示 `src`，`dst` 由 `-t/TARGET_PREFIX` 自动生成（此时你必须提供 `-t` 或设置 `TARGET_PREFIX`）
 - 对象：`{"src": "...", "dst": "..."}`（`dst` 可省略；也支持 `image` 作为 `src` 的别名）
 
 示例（根为数组）：

@@ -2,7 +2,7 @@
 
 set -Eeuo pipefail
 
-TARGET_PREFIX="${TARGET_PREFIX:-harbor.mindreon.com/ops}"
+TARGET_PREFIX="${TARGET_PREFIX:-}"
 MODE="auto" # auto|imagetools|classic
 FILE=""
 DRY_RUN=0
@@ -17,7 +17,7 @@ Usage:
 
 Options:
   -f <file>   Read images from JSON file
-  -t <prefix> Default destination prefix (e.g. harbor.example.com/ops)
+  -t <prefix> Destination prefix used to auto-generate dst (required if dst omitted)
   -m <mode>   Copy mode: auto | imagetools | classic
   -n          Dry-run (print commands only)
   -v          Trace commands (set -x)
@@ -59,6 +59,7 @@ strip_registry_from_ref() {
 
 default_dst_for_src() {
   local src="$1"
+  [[ -n "${TARGET_PREFIX}" ]] || die "dst not provided; please specify dst or set -t/TARGET_PREFIX"
   if [[ "$src" == *"@"* ]]; then
     die "src uses digest; please provide explicit dst tag: [$src]"
   fi
