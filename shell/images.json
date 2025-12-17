@@ -1,3 +1,3 @@
 [
-  { "src": "minio/minio:RELEASE.2025-09-07T16-13-09Z", "dst": "harbor.mindreon.com/thirdparty/minio/minio:RELEASE.2025-09-07T16-13-09Z" }
+  { "src": "python:3.11-slim-bookworm", "dst": "harbor.mindreon.com/ops/python:3.11-slim-bookworm" }
 ]

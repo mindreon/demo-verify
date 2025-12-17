@@ -3,7 +3,6 @@
 set -Eeuo pipefail
 
 TARGET_PREFIX="${TARGET_PREFIX:-}"
-MODE="auto" # auto|imagetools|classic
 FILE=""
 DRY_RUN=0
 TRACE=0
@@ -18,7 +17,6 @@ Usage:
 Options:
   -f <file>   Read images from JSON file
   -t <prefix> Destination prefix used to auto-generate dst (required if dst omitted)
-  -m <mode>   Copy mode: auto | imagetools | classic
   -n          Dry-run (print commands only)
   -v          Trace commands (set -x)
   -s          Strip source registry when auto-generating dst
@@ -41,10 +39,6 @@ run() {
     return 0
   fi
   "$@"
-}
-
-have_imagetools() {
-  docker buildx imagetools create --help >/dev/null 2>&1
 }
 
 strip_registry_from_ref() {
@@ -76,31 +70,15 @@ sync_one() {
   local src="$1"
   local dst="$2"
 
-  local mode="$MODE"
-  if [[ "$mode" == "auto" ]]; then
-    if have_imagetools; then
-      mode="imagetools"
-    else
-      mode="classic"
-    fi
-  fi
-
   log "----------------------------------------"
-  log ">>> ${src}  ->  ${dst}  (mode=${mode})"
+  log ">>> ${src}  ->  ${dst}"
 
-  case "$mode" in
-    imagetools)
-      run docker buildx imagetools create --tag "$dst" "$src"
-      ;;
-    classic)
-      run docker pull "$src"
-      run docker tag "$src" "$dst"
-      run docker push "$dst"
-      ;;
-    *)
-      die "unknown mode: $mode (expected auto|imagetools|classic)"
-      ;;
-  esac
+  # Use skopeo to copy all architectures
+  run skopeo copy --all \
+      --src-tls-verify=false \
+      --dest-tls-verify=false \
+      "docker://${src}" \
+      "docker://${dst}"
 
   log ">>> Done: ${dst}"
   log
@@ -148,11 +126,10 @@ for item in images:
 PY
 }
 
-while getopts ":f:t:m:nvsh" opt; do
+while getopts ":f:t:nvsh" opt; do
   case "$opt" in
     f) FILE="$OPTARG" ;;
     t) TARGET_PREFIX="$OPTARG" ;;
-    m) MODE="$OPTARG" ;;
     n) DRY_RUN=1 ;;
     v) TRACE=1 ;;
     s) STRIP_REGISTRY=1 ;;
@@ -167,7 +144,7 @@ if ((TRACE)); then
   set -x
 fi
 
-command -v docker >/dev/null 2>&1 || die "docker not found in PATH"
+command -v skopeo >/dev/null 2>&1 || die "skopeo not found in PATH"
 
 if [[ -n "$FILE" ]]; then
   [[ -f "$FILE" ]] || die "file not found: $FILE"
