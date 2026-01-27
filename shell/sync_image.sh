@@ -33,11 +33,16 @@ die() { log "Error: $*"; exit 1; }
 
 trim() { echo "$1" | sed 's/^[ \t]*//;s/[ \t]*$//'; }
 
+print_cmd() {
+  local quoted
+  printf -v quoted '%q ' "$@"
+  quoted="${quoted% }"
+  log "+ ${quoted}"
+}
+
 run() {
-  if ((DRY_RUN)); then
-    log "+ $*"
-    return 0
-  fi
+  print_cmd "$@"
+  if ((DRY_RUN)); then return 0; fi
   "$@"
 }
 

@@ -1,0 +1,55 @@
+import React from 'react';
+import { ConfigProvider, theme } from 'antd';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import MainLayout from './layouts/MainLayout';
+// Placeholder pages - will be created later
+import DevEnvPage from './pages/DevEnvPage';
+import TrainingPage from './pages/TrainingPage';
+import CreateTrainingPage from './pages/CreateTrainingPage';
+import InferencePage from './pages/InferencePage';
+import CreateInferencePage from './pages/CreateInferencePage';
+import AIProxyPage from './pages/AIProxyPage';
+import ModelPage from './pages/ModelPage';
+import DatasetPage from './pages/DatasetPage';
+
+const App: React.FC = () => {
+  return (
+    <ConfigProvider
+      theme={{
+        algorithm: theme.defaultAlgorithm,
+        token: {
+          colorPrimary: '#1677ff',
+          borderRadius: 8,
+          fontFamily: 'Inter, system-ui, sans-serif',
+        },
+        components: {
+          Button: {
+            borderRadius: 6,
+            controlHeight: 36,
+          },
+          Card: {
+            borderRadiusLG: 12,
+          },
+        },
+      }}
+    >
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<MainLayout />}>
+            <Route index element={<Navigate to="/development" replace />} />
+            <Route path="development" element={<DevEnvPage />} />
+            <Route path="training" element={<TrainingPage />} />
+            <Route path="training/new" element={<CreateTrainingPage />} />
+            <Route path="inference" element={<InferencePage />} />
+            <Route path="inference/new" element={<CreateInferencePage />} />
+            <Route path="models/*" element={<ModelPage />} />
+            <Route path="datasets/*" element={<DatasetPage />} />
+            <Route path="proxy" element={<AIProxyPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ConfigProvider>
+  );
+};
+
+export default App;
