@@ -1,206 +1,153 @@
 import React from 'react';
-import { Card, Table, Button, Tag, Space, Tooltip, Dropdown, Modal, Form, InputNumber, Typography, message } from 'antd';
-import type { MenuProps } from 'antd';
-import { CodeOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, PlusOutlined, LinkOutlined, SettingOutlined } from '@ant-design/icons';
-import type { ColumnsType } from 'antd/es/table';
-import JobConfigForm from '../components/features/JobConfigForm';
-import type { JobConfigValues } from '../components/features/JobConfigForm';
+import { Space, Badge } from 'antd';
+import { PlusOutlined, ReloadOutlined, CodeOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
+import PageContainer from '../components/base/PageContainer';
+import CardPro from '../components/base/CardPro';
+import TablePro from '../components/base/TablePro';
+import ButtonPro from '../components/base/ButtonPro';
 
-const { Text } = Typography;
-
-interface DevEnv {
-    key: string;
-    name: string;
-    status: 'Running' | 'Stopped' | 'Pending';
-    image: string;
-    resources: string;
-    uptime: string;
-    endpoints: { type: 'Jupyter' | 'VSCode', url: string }[];
-    ports: number[];
-}
-
-const data: DevEnv[] = [
+// Mock Data for Dev Environments
+const devEnvData = [
     {
         key: '1',
         name: 'Dev-Llama3-Finetune',
+        group: 'NLP-Team',
         status: 'Running',
         image: 'pytorch:2.1.0-cuda12.1',
         resources: 'GPU: 1x A100',
         uptime: '2d 4h 12m',
+        user: 'admin',
         endpoints: [
             { type: 'Jupyter', url: 'https://jupyter-xxx.lab.com' },
             { type: 'VSCode', url: 'https://vscode-xxx.lab.com' }
         ],
-        ports: [8080, 2222],
     },
     {
         key: '2',
         name: 'Exp-ResNet-Training',
+        group: 'Medical-Research',
         status: 'Stopped',
         image: 'tensorflow:2.13.0',
         resources: 'GPU: 2x T4',
         uptime: '-',
+        user: 'dev_team',
         endpoints: [],
-        ports: [],
     },
     {
         key: '3',
         name: 'Data-Preprocessing-Job',
+        group: 'CV-Team',
         status: 'Pending',
         image: 'python:3.10-slim',
         resources: 'CPU: 8 Cores',
         uptime: '0m',
+        user: 'researcher_1',
         endpoints: [],
-        ports: [],
     },
 ];
 
 const DevEnvPage: React.FC = () => {
-    const [isModalOpen, setIsModalOpen] = React.useState(false);
-    const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
-    const [form] = Form.useForm<JobConfigValues>();
+    const navigate = useNavigate();
 
-    const handleCreate = () => {
-        form.validateFields().then(values => {
-            console.log('Received values:', values);
-            message.success('创建环境任务已提交');
-            setIsCreateModalOpen(false);
-            form.resetFields();
-        }).catch(info => {
-            console.log('Validate Failed:', info);
-        });
-    };
-
-    const columns: ColumnsType<DevEnv> = [
+    const columns = [
         {
             title: '环境名称',
             dataIndex: 'name',
             key: 'name',
-            render: (text) => <Text strong>{text}</Text>,
+            render: (text: string) => <a href="#" className="font-medium text-tech-blue hover:underline">{text}</a>
+        },
+        {
+            title: '任务分组',
+            dataIndex: 'group',
+            key: 'group',
+            render: (text: string) => <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded text-xs">{text}</span>
         },
         {
             title: '状态',
             dataIndex: 'status',
             key: 'status',
-            render: (status) => {
+            render: (status: string) => {
                 let color = 'default';
-                if (status === 'Running') color = 'success';
-                if (status === 'Pending') color = 'processing';
-                return <Tag color={color}>{status}</Tag>;
-            },
+                if (status === 'Running') color = 'processing';
+                if (status === 'Stopped') color = 'default';
+                if (status === 'Pending') color = 'warning';
+                return <Badge status={color as any} text={status} />;
+            }
         },
-        {
-            title: '镜像',
-            dataIndex: 'image',
-            key: 'image',
-        },
-        {
-            title: '资源',
-            dataIndex: 'resources',
-            key: 'resources',
-        },
-        {
-            title: '运行时长',
-            dataIndex: 'uptime',
-            key: 'uptime',
-        },
+        { title: '镜像', dataIndex: 'image', key: 'image' },
+        { title: '资源', dataIndex: 'resources', key: 'resources' },
+        { title: '运行时长', dataIndex: 'uptime', key: 'uptime' },
+        { title: '创建者', dataIndex: 'user', key: 'user' },
         {
             title: '快速连接',
             key: 'endpoints',
-            render: (_, record) => (
-                <Space size="middle">
+            render: (_: unknown, record: typeof devEnvData[0]) => (
+                <Space size="small">
                     {record.endpoints.map(ep => (
-                        <Button
+                        <ButtonPro
                             key={ep.type}
                             type="link"
-                            icon={ep.type === 'VSCode' ? <CodeOutlined /> : <LinkOutlined />}
-                            href={ep.url}
-                            target="_blank"
+                            size="small"
+                            icon={<CodeOutlined />}
                             disabled={record.status !== 'Running'}
+                            className="p-0"
                         >
                             {ep.type}
-                        </Button>
+                        </ButtonPro>
                     ))}
-                    {record.status === 'Running' && record.endpoints.length === 0 && <Text type="secondary" style={{ fontSize: 12 }}>暂无端口</Text>}
+                    {record.status === 'Running' && record.endpoints.length === 0 && (
+                        <span className="text-gray-400 text-xs">暂无端口</span>
+                    )}
                 </Space>
             ),
         },
         {
             title: '操作',
             key: 'action',
-            render: (_, record) => {
-                const items: MenuProps['items'] = [
-                    { key: 'ssh', label: '配置 SSH 端口', icon: <SettingOutlined />, onClick: () => setIsModalOpen(true) },
-                    { type: 'divider' },
-                    { key: 'delete', label: '删除环境', icon: <DeleteOutlined />, danger: true },
-                ];
-
-                return (
-                    <Space size="small">
-                        {record.status === 'Running' ? (
-                            <Tooltip title="停止环境">
-                                <Button type="text" icon={<PauseCircleOutlined />} />
-                            </Tooltip>
-                        ) : (
-                            <Tooltip title="启动环境">
-                                <Button type="text" icon={<PlayCircleOutlined />} disabled={record.status === 'Pending'} />
-                            </Tooltip>
-                        )}
-                        <Dropdown menu={{ items }} trigger={['click']}>
-                            <Button type="text" icon={<SettingOutlined />} />
-                        </Dropdown>
-                    </Space>
-                )
-            },
+            render: (_: unknown, record: typeof devEnvData[0]) => (
+                <Space size="middle">
+                    {record.status === 'Running' ? (
+                        <ButtonPro type="link" size="small" icon={<PauseCircleOutlined />} className="p-0 text-gray-500">
+                            停止
+                        </ButtonPro>
+                    ) : (
+                        <ButtonPro type="link" size="small" icon={<PlayCircleOutlined />} className="p-0 text-tech-blue" disabled={record.status === 'Pending'}>
+                            启动
+                        </ButtonPro>
+                    )}
+                    <ButtonPro type="link" size="small" icon={<SettingOutlined />} className="p-0 text-gray-500">
+                        配置
+                    </ButtonPro>
+                    <ButtonPro type="link" size="small" danger icon={<DeleteOutlined />} className="p-0">
+                        删除
+                    </ButtonPro>
+                </Space>
+            ),
         },
     ];
 
     return (
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-            <Space direction="vertical" size="large" style={{ width: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                        <Typography.Title level={2} style={{ margin: 0 }}>开发环境 (RayJob)</Typography.Title>
-                        <Text type="secondary">管理您的交互式开发作业和 Jupyter/VSCode 实例</Text>
-                    </div>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setIsCreateModalOpen(true)}>新建环境</Button>
-                </div>
-
-                <Card bordered={false}>
-                    <Table columns={columns} dataSource={data} pagination={false} />
-                </Card>
-            </Space>
-
-            <Modal title="配置端口转发" open={isModalOpen} onOk={() => setIsModalOpen(false)} onCancel={() => setIsModalOpen(false)}>
-                <Form layout="vertical">
-                    <Form.Item label="SSH 端口暴露 (NodePort)" name="sshPort" extra="系统将自动分配一个 30000-32767 之间的端口映射到容器的 22 端口">
-                        <Button>自动分配 SSH 端口</Button>
-                    </Form.Item>
-                    <Form.Item label="自定义端口映射 (Container Port -> Node Port)" name="customPort">
-                        <Space>
-                            <InputNumber placeholder="容器端口 (e.g. 8080)" style={{ width: 160 }} />
-                            <InputNumber placeholder="节点端口 (选填)" style={{ width: 160 }} />
-                        </Space>
-                    </Form.Item>
-                </Form>
-            </Modal>
-
-            <Modal
-                title="新建开发环境"
-                open={isCreateModalOpen}
-                onOk={handleCreate}
-                onCancel={() => setIsCreateModalOpen(false)}
-                width={800}
+        <PageContainer maxWidth="max-w-full">
+            <CardPro
+                className="min-h-[600px] shadow-sm"
+                title={
+                    <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
+                        开发环境
+                    </span>
+                }
+                extra={
+                    <Space>
+                        <ButtonPro icon={<ReloadOutlined />}>刷新</ButtonPro>
+                        <ButtonPro type="primary" icon={<PlusOutlined />} onClick={() => navigate('/development/new')} gradient>
+                            新建环境
+                        </ButtonPro>
+                    </Space>
+                }
             >
-                <JobConfigForm form={form} />
-                <Typography.Title level={5} style={{ marginTop: 24 }}>特定配置 (SSH)</Typography.Title>
-                <Form layout="vertical">
-                    <Form.Item label="自动开启 SSH 服务" name="enableSSH">
-                        <Button>已开启 (Default)</Button>
-                    </Form.Item>
-                </Form>
-            </Modal>
-        </div>
+                <TablePro dataSource={devEnvData} columns={columns} pagination={{ pageSize: 10 }} />
+            </CardPro>
+        </PageContainer>
     );
 };
 

@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Form, Select, Radio, InputNumber, Row, Col, Statistic, Progress, Typography, Tag, Input, Space, Modal, Table, Button } from 'antd';
 import type { FormInstance } from 'antd';
-import { CloudServerOutlined, ThunderboltOutlined, BlockOutlined, AppstoreAddOutlined, MinusCircleOutlined, PlusOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
+import { CloudServerOutlined, ThunderboltOutlined, BlockOutlined, AppstoreAddOutlined, MinusCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import ButtonPro from '../base/ButtonPro';
 import CardPro from '../base/CardPro';
+import CommonConfigModal from './CommonConfigModal';
+import SaveConfigModal from './SaveConfigModal';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -37,10 +39,12 @@ export interface JobConfigValues {
     command: string;
     params: ParameterItem[];
     env: { key: string; value: string }[];
+    replicas?: number;
 }
 
 interface JobConfigFormProps {
     form: FormInstance<JobConfigValues>;
+    showSaveButton?: boolean;
 }
 
 // Mock Resource Pool Data
@@ -413,9 +417,10 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
     );
 };
 
-const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
+const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false }) => {
     const [selectedPool, setSelectedPool] = useState<string>('default');
-    const [isParamsExpanded, setIsParamsExpanded] = useState(true);
+    const [isCommonConfigModalOpen, setIsCommonConfigModalOpen] = useState(false);
+    const [isSaveConfigModalOpen, setIsSaveConfigModalOpen] = useState(false);
     const poolInfo = resourcePools[selectedPool];
 
     // Watch 'arch' for read-only display
@@ -445,100 +450,117 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
     }, [params, form]);
 
     const handleResetParams = () => {
-        // Find current template if possible, or just clear?
-        // For now, just clear params or show msg
         form.setFieldValue('params', []);
     };
 
-    return (
-        <Form form={form} layout="vertical"
-            initialValues={{
-                arch: 'amd64',
-                resourcePool: 'default',
-                network: 'eth0',
-                cpu: 4,
-                memory: 8,
-                image: 'pytorch:2.0.1',
-                params: [], // Default empty
-                env: []
-            }}
-            size="large" className="p-0">
-            <div className="space-y-6">
-                {/* Section 1: Basic Configuration (Merged with Algorithm) */}
-                <CardPro
-                    title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
-                    className="shadow-sm"
-                >
-                    <Row gutter={24} className="mb-2">
-                        <Col span={8}>
-                            <Form.Item label="架构选择" name="arch">
-                                <Select placeholder="选择架构">
-                                    <Option value="amd64">AMD64</Option>
-                                    <Option value="arm64">ARM64</Option>
-                                </Select>
-                            </Form.Item>
-                        </Col>
-                        <Col span={16}>
-                            <Form.Item label="基础镜像" name="image" rules={[{ required: true, message: '请选择基础镜像' }]}>
-                                <Select
-                                    showSearch
-                                    placeholder="选择或搜索镜像"
-                                    options={[
-                                        { label: 'pytorch:2.0.1-cuda11.7-cudnn8-runtime', value: 'pytorch:2.0.1' },
-                                        { label: 'tensorflow:2.12.0-gpu', value: 'tensorflow:2.12.0' },
-                                        { label: 'ubuntu:22.04', value: 'ubuntu:22.04' },
-                                    ]}
-                                />
-                            </Form.Item>
-                        </Col>
-                    </Row>
+    const handleLoadCommonConfig = (config: Partial<JobConfigValues>) => {
+        form.setFieldsValue(config);
+        if (config.resourcePool) {
+            setSelectedPool(config.resourcePool);
+        }
+    };
 
-                    <div className="pt-2 border-t border-gray-100">
-                        <Row gutter={24} className="mt-4">
-                            <Col span={12}>
-                                {/* Model Selection */}
-                                <Form.Item label="加载模型" name="model" className="mb-2">
-                                    <ModelSelector />
+    return (
+        <>
+            <Form form={form} layout="vertical"
+                initialValues={{
+                    arch: 'amd64',
+                    resourcePool: 'default',
+                    network: 'eth0',
+                    cpu: 4,
+                    memory: 8,
+                    image: 'pytorch:2.0.1',
+                    params: [], // Default empty
+                    env: []
+                }}
+                size="large" className="p-0">
+                <div className="space-y-6">
+                    {/* Save Config Button - Load button now in page header */}
+                    {showSaveButton && (
+                        <div className="flex justify-end">
+                            <ButtonPro
+                                type="primary"
+                                icon={<SaveOutlined />}
+                                onClick={() => setIsSaveConfigModalOpen(true)}
+                            >
+                                保存为常用配置
+                            </ButtonPro>
+                        </div>
+                    )}
+
+                    {/* Section 1: Basic Configuration (Merged with Algorithm) */}
+                    <CardPro
+                        title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
+                        className="shadow-sm"
+                    >
+                        <Row gutter={24} className="mb-2">
+                            <Col span={8}>
+                                <Form.Item label="架构选择" name="arch">
+                                    <Select placeholder="选择架构">
+                                        <Option value="amd64">AMD64</Option>
+                                        <Option value="arm64">ARM64</Option>
+                                    </Select>
                                 </Form.Item>
                             </Col>
-                            <Col span={12}>
-                                {/* Dataset Selection */}
-                                <Form.Item label="加载数据集" name="dataset" className="mb-2">
-                                    <DatasetSelector />
+                            <Col span={16}>
+                                <Form.Item label="基础镜像" name="image" rules={[{ required: true, message: '请选择基础镜像' }]}>
+                                    <Select
+                                        showSearch
+                                        placeholder="选择或搜索镜像"
+                                        options={[
+                                            { label: 'pytorch:2.0.1-cuda11.7-cudnn8-runtime', value: 'pytorch:2.0.1' },
+                                            { label: 'tensorflow:2.12.0-gpu', value: 'tensorflow:2.12.0' },
+                                            { label: 'ubuntu:22.04', value: 'ubuntu:22.04' },
+                                        ]}
+                                    />
                                 </Form.Item>
                             </Col>
                         </Row>
-                    </div>
-                </CardPro>
 
-                {/* Section 2: Startup Config */}
-                <CardPro
-                    title={<><AppstoreAddOutlined className="mr-2 text-tech-blue" />启动配置</>}
-                    className="shadow-sm"
-                >
-                    {/* Hyperparameters Configuration */}
-                    <div className="mb-6">
-                        <div className="flex justify-between items-center mb-3">
-                            <div className="text-sm font-medium text-gray-700">参数配置</div>
-                            <div className="flex items-center gap-4">
-                                <Button type="link" size="small" icon={<ThunderboltOutlined />} onClick={handleResetParams} className="text-gray-400 hover:text-tech-blue hidden">恢复默认配置</Button>
-                                {/* Template Modal */}
-                                <ParameterTemplateModal onSelect={(newParams) => {
-                                    form.setFieldValue('params', newParams);
-                                    setIsParamsExpanded(true);
-                                }} />
-                            </div>
+                        <div className="pt-2 border-t border-gray-100">
+                            <Row gutter={24} className="mt-4">
+                                <Col span={12}>
+                                    {/* Model Selection */}
+                                    <Form.Item label="加载模型" name="model" className="mb-2">
+                                        <ModelSelector />
+                                    </Form.Item>
+                                </Col>
+                                <Col span={12}>
+                                    {/* Dataset Selection */}
+                                    <Form.Item label="加载数据集" name="dataset" className="mb-2">
+                                        <DatasetSelector />
+                                    </Form.Item>
+                                </Col>
+                            </Row>
                         </div>
-                        <div className="border border-gray-200 rounded-lg overflow-hidden">
-                            {/* Header */}
-                            <div className="flex bg-gray-50 border-b border-gray-200 px-6 py-3 text-xs font-medium text-gray-500">
-                                <div className="w-1/4">参数名称</div>
-                                <div className="w-1/2">配置</div>
-                                <div className="w-1/4">说明</div>
-                            </div>
+                    </CardPro>
 
-                            {/* List Content - Collapsible */}
-                            {isParamsExpanded ? (
+                    {/* Section 2: Startup Config */}
+                    <CardPro
+                        title={<><AppstoreAddOutlined className="mr-2 text-tech-blue" />启动配置</>}
+                        className="shadow-sm"
+                    >
+                        {/* Hyperparameters Configuration */}
+                        <div className="mb-6">
+                            <div className="flex justify-between items-center mb-3">
+                                <div className="text-sm font-medium text-gray-700">参数配置</div>
+                                <div className="flex items-center gap-4">
+                                    <Button type="link" size="small" icon={<ThunderboltOutlined />} onClick={handleResetParams} className="text-gray-400 hover:text-tech-blue hidden">恢复默认配置</Button>
+                                    {/* Template Modal */}
+                                    <ParameterTemplateModal onSelect={(newParams) => {
+                                        form.setFieldValue('params', newParams);
+                                    }} />
+                                </div>
+                            </div>
+                            <div className="border border-gray-200 rounded-lg overflow-hidden">
+                                {/* Header */}
+                                <div className="flex bg-gray-50 border-b border-gray-200 px-6 py-3 text-xs font-medium text-gray-500">
+                                    <div className="w-1/4">参数名称</div>
+                                    <div className="w-1/2">配置</div>
+                                    <div className="w-1/4">说明</div>
+                                </div>
+
+                                {/* List Content */}
                                 <div className="bg-white">
                                     <Form.List name="params">
                                         {(fields, { add, remove }) => (
@@ -549,13 +571,28 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
                                                     </div>
                                                 )}
                                                 {fields.map(({ key, name, ...restField }) => {
-                                                    const itemMeta = params?.[name] as ParameterItem | undefined;
+                                                    // Use getFieldValue for stable read during re-renders
+                                                    const isCustom = form.getFieldValue(['params', name, 'isCustom']);
+                                                    const desc = form.getFieldValue(['params', name, 'desc']);
+                                                    const fieldType = form.getFieldValue(['params', name, 'type']);
+                                                    const min = form.getFieldValue(['params', name, 'min']);
+                                                    const max = form.getFieldValue(['params', name, 'max']);
+                                                    const step = form.getFieldValue(['params', name, 'step']);
+                                                    const options = form.getFieldValue(['params', name, 'options']);
+                                                    const constraintText = form.getFieldValue(['params', name, 'constraintText']);
+                                                    const displayName = form.getFieldValue(['params', name, 'displayName']);
 
                                                     return (
                                                         <div key={key} className="flex px-6 py-4 items-center hover:bg-gray-50/50 transition-colors group border-b border-gray-100 last:border-0">
-                                                            <Form.Item name={[name, 'isCustom']} hidden initialValue={itemMeta?.isCustom}>
-                                                                <Input />
-                                                            </Form.Item>
+                                                            {/* Hidden fields to persist metadata */}
+                                                            <Form.Item name={[name, 'isCustom']} hidden><Input /></Form.Item>
+                                                            <Form.Item name={[name, 'type']} hidden><Input /></Form.Item>
+                                                            <Form.Item name={[name, 'min']} hidden><InputNumber /></Form.Item>
+                                                            <Form.Item name={[name, 'max']} hidden><InputNumber /></Form.Item>
+                                                            <Form.Item name={[name, 'step']} hidden><InputNumber /></Form.Item>
+                                                            <Form.Item name={[name, 'options']} hidden><Input /></Form.Item>
+                                                            <Form.Item name={[name, 'constraintText']} hidden><Input /></Form.Item>
+                                                            <Form.Item name={[name, 'displayName']} hidden><Input /></Form.Item>
                                                             {/* Key Input */}
                                                             <div className="w-1/4 pr-4">
                                                                 <Form.Item
@@ -564,10 +601,9 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
                                                                     className="mb-0"
                                                                     rules={[{ required: true, message: '请输入参数名' }]}
                                                                 >
-                                                                    {itemMeta?.displayName ? (
+                                                                    {displayName ? (
                                                                         <div className="flex flex-col">
-                                                                            <span className="text-sm font-medium text-gray-700">{itemMeta.key}</span>
-                                                                            {/* <span className="text-[10px] text-gray-400 font-normal">{itemMeta.displayName}</span>  Image shows Key only? Or DisplayName only? Image shows 'batch_size'. That's the key. Custom params might not have display name. I'll show Key primarily. */}
+                                                                            <span className="text-sm font-medium text-gray-700">{form.getFieldValue(['params', name, 'key'])}</span>
                                                                         </div>
                                                                     ) : (
                                                                         <Input placeholder="Param Name" className="font-mono text-sm border-transparent hover:border-gray-300 focus:border-tech-blue bg-transparent px-0 text-gray-700 font-medium" />
@@ -583,25 +619,25 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
                                                                     className="mb-0 flex-none w-[200px]"
                                                                     rules={[{ required: true, message: '请输入参数值' }]}
                                                                 >
-                                                                    {itemMeta?.type === 'select' && itemMeta.options ? (
-                                                                        <Select options={itemMeta.options.map(o => ({ label: o, value: o }))} className="w-full" />
-                                                                    ) : itemMeta?.type === 'number' ? (
-                                                                        <InputNumber min={itemMeta.min} max={itemMeta.max} step={itemMeta.step} className="w-full" />
-                                                                    ) : itemMeta?.type === 'boolean' ? (
+                                                                    {fieldType === 'select' && options ? (
+                                                                        <Select options={options.map((o: string) => ({ label: o, value: o }))} className="w-full" />
+                                                                    ) : fieldType === 'number' ? (
+                                                                        <InputNumber min={min} max={max} step={step} className="w-full" />
+                                                                    ) : fieldType === 'boolean' ? (
                                                                         <Select options={[{ label: 'True', value: 'True' }, { label: 'False', value: 'False' }]} className="w-full" />
                                                                     ) : (
                                                                         <Input placeholder="Value" className="text-sm" />
                                                                     )}
                                                                 </Form.Item>
-                                                                {itemMeta?.constraintText && (
-                                                                    <span className="text-xs text-gray-400 font-mono">{itemMeta.constraintText}</span>
+                                                                {constraintText && (
+                                                                    <span className="text-xs text-gray-400 font-mono">{constraintText}</span>
                                                                 )}
                                                             </div>
 
                                                             {/* Desc Input + Remove */}
                                                             <div className="w-1/4 flex items-center gap-2">
-                                                                <div className="flex-1 text-xs text-gray-500 line-clamp-2" title={itemMeta?.desc}>
-                                                                    {(!itemMeta?.isCustom && itemMeta?.desc) ? itemMeta.desc : (
+                                                                <div className="flex-1 text-xs text-gray-500 line-clamp-2" title={desc}>
+                                                                    {(!isCustom && desc) ? desc : (
                                                                         <Form.Item
                                                                             {...restField}
                                                                             name={[name, 'desc']}
@@ -628,198 +664,241 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form }) => {
                                         )}
                                     </Form.List>
                                 </div>
-                            ) : (
-                                <div className="px-6 py-4 text-center text-xs text-gray-400 bg-gray-50/30 italic">
-                                    配置已折叠 ({params?.length || 0} 个参数)
-                                </div>
-                            )}
-
-                            {/* Collapse/Expand Toggle - Returned to bottom */}
-                            <div className="bg-white border-t border-gray-100">
-                                <Button
-                                    type="link"
-                                    block
-                                    size="small"
-                                    onClick={() => setIsParamsExpanded(!isParamsExpanded)}
-                                    className="text-gray-500 hover:text-tech-blue h-8 text-xs"
-                                    icon={isParamsExpanded ? <UpOutlined /> : <DownOutlined />}
-                                >
-                                    {isParamsExpanded ? '收起配置' : '展开配置'}
-                                </Button>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Env Vars - Restored to inside Section 2 */}
-                    <div className="mb-6">
-                        <div className="text-sm font-medium text-gray-700 mb-3">环境变量配置</div>
-                        <div className="border border-gray-200 rounded-lg overflow-hidden">
-                            <div className="flex bg-gray-50 border-b border-gray-200 px-4 py-3 text-xs font-medium text-gray-500">
-                                <div className="w-5/12">参数名称</div>
-                                <div className="w-5/12">配置</div>
-                                <div className="w-2/12">说明</div>
-                            </div>
+                        {/* Env Vars - Restored to inside Section 2 */}
+                        <div className="mb-6">
+                            <div className="text-sm font-medium text-gray-700 mb-3">环境变量配置</div>
+                            <div className="border border-gray-200 rounded-lg overflow-hidden">
+                                <div className="flex bg-gray-50 border-b border-gray-200 px-4 py-3 text-xs font-medium text-gray-500">
+                                    <div className="w-5/12">参数名称</div>
+                                    <div className="w-5/12">配置</div>
+                                    <div className="w-2/12">说明</div>
+                                </div>
 
-                            <div className="bg-white divide-y divide-gray-100">
-                                {/* Platform Defaults */}
-                                {['AI_NEXUS_CODE', 'AI_NEXUS_USERDATA', 'AI_NEXUS_OUTPUT', 'AI_NEXUS_TEAMDATA'].map((key) => {
-                                    const pathMap: Record<string, string> = {
-                                        'AI_NEXUS_CODE': '/home/apulis-dev/code',
-                                        'AI_NEXUS_USERDATA': '/home/apulis-dev/userdata',
-                                        'AI_NEXUS_OUTPUT': '/home/apulis-dev/outputs',
-                                        'AI_NEXUS_TEAMDATA': '/home/apulis-dev/teamdata'
-                                    };
-                                    const descMap: Record<string, string> = {
-                                        'AI_NEXUS_CODE': '代码文件夹',
-                                        'AI_NEXUS_USERDATA': '个人文件夹',
-                                        'AI_NEXUS_OUTPUT': '输出文件夹',
-                                        'AI_NEXUS_TEAMDATA': '共享文件夹'
-                                    };
-                                    return (
-                                        <div key={key} className="flex px-4 py-3 items-center hover:bg-gray-50/50 transition-colors">
-                                            <div className="w-5/12 pr-4">
-                                                <div className="text-sm text-gray-700 font-mono">{key}</div>
-                                            </div>
-                                            <div className="w-5/12 pr-4">
-                                                <Input value={pathMap[key]} disabled className="!bg-gray-50 !text-gray-500 text-xs font-mono border-gray-200" />
-                                            </div>
-                                            <div className="w-2/12 text-xs text-gray-400">
-                                                {descMap[key]}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-
-                                {/* Custom Env Vars */}
-                                <Form.List name="env">
-                                    {(fields, { add, remove }) => (
-                                        <>
-                                            {fields.map(({ key, name, ...restField }) => (
-                                                <div key={key} className="flex px-4 py-3 items-center hover:bg-gray-50/50 transition-colors group">
-                                                    <div className="w-5/12 pr-4">
-                                                        <Form.Item
-                                                            {...restField}
-                                                            name={[name, 'key']}
-                                                            className="mb-0"
-                                                            rules={[{ required: true, message: 'Variable Key' }]}
-                                                        >
-                                                            <Input placeholder="KEY" className="font-mono text-sm" />
-                                                        </Form.Item>
-                                                    </div>
-                                                    <div className="w-5/12 pr-4">
-                                                        <Form.Item
-                                                            {...restField}
-                                                            name={[name, 'value']}
-                                                            className="mb-0"
-                                                            rules={[{ required: true, message: 'Value' }]}
-                                                        >
-                                                            <Input placeholder="Value" className="font-mono text-sm" />
-                                                        </Form.Item>
-                                                    </div>
-                                                    <div className="w-2/12 flex items-center justify-between">
-                                                        <span className="text-xs text-gray-400 italic">自定义</span>
-                                                        <MinusCircleOutlined onClick={() => remove(name)} className="text-gray-400 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                    </div>
+                                <div className="bg-white divide-y divide-gray-100">
+                                    {/* Platform Defaults */}
+                                    {['AI_NEXUS_CODE', 'AI_NEXUS_USERDATA', 'AI_NEXUS_OUTPUT', 'AI_NEXUS_TEAMDATA'].map((key) => {
+                                        const pathMap: Record<string, string> = {
+                                            'AI_NEXUS_CODE': '/home/apulis-dev/code',
+                                            'AI_NEXUS_USERDATA': '/home/apulis-dev/userdata',
+                                            'AI_NEXUS_OUTPUT': '/home/apulis-dev/outputs',
+                                            'AI_NEXUS_TEAMDATA': '/home/apulis-dev/teamdata'
+                                        };
+                                        const descMap: Record<string, string> = {
+                                            'AI_NEXUS_CODE': '代码文件夹',
+                                            'AI_NEXUS_USERDATA': '个人文件夹',
+                                            'AI_NEXUS_OUTPUT': '输出文件夹',
+                                            'AI_NEXUS_TEAMDATA': '共享文件夹'
+                                        };
+                                        return (
+                                            <div key={key} className="flex px-4 py-3 items-center hover:bg-gray-50/50 transition-colors">
+                                                <div className="w-5/12 pr-4">
+                                                    <div className="text-sm text-gray-700 font-mono">{key}</div>
                                                 </div>
-                                            ))}
-                                            <div className="px-4 py-3 bg-gray-50/30 border-t border-gray-100">
-                                                <ButtonPro type="dashed" onClick={() => add()} block icon={<PlusOutlined />} size="middle">
-                                                    添加自定义环境变量
-                                                </ButtonPro>
+                                                <div className="w-5/12 pr-4">
+                                                    <Input value={pathMap[key]} disabled className="!bg-gray-50 !text-gray-500 text-xs font-mono border-gray-200" />
+                                                </div>
+                                                <div className="w-2/12 text-xs text-gray-400">
+                                                    {descMap[key]}
+                                                </div>
                                             </div>
-                                        </>
-                                    )}
-                                </Form.List>
+                                        );
+                                    })}
+
+                                    {/* Custom Env Vars */}
+                                    <Form.List name="env">
+                                        {(fields, { add, remove }) => (
+                                            <>
+                                                {fields.map(({ key, name, ...restField }) => (
+                                                    <div key={key} className="flex px-4 py-3 items-center hover:bg-gray-50/50 transition-colors group">
+                                                        <div className="w-5/12 pr-4">
+                                                            <Form.Item
+                                                                {...restField}
+                                                                name={[name, 'key']}
+                                                                className="mb-0"
+                                                                rules={[{ required: true, message: 'Variable Key' }]}
+                                                            >
+                                                                <Input placeholder="KEY" className="font-mono text-sm" />
+                                                            </Form.Item>
+                                                        </div>
+                                                        <div className="w-5/12 pr-4">
+                                                            <Form.Item
+                                                                {...restField}
+                                                                name={[name, 'value']}
+                                                                className="mb-0"
+                                                                rules={[{ required: true, message: 'Value' }]}
+                                                            >
+                                                                <Input placeholder="Value" className="font-mono text-sm" />
+                                                            </Form.Item>
+                                                        </div>
+                                                        <div className="w-2/12 flex items-center justify-between">
+                                                            <span className="text-xs text-gray-400 italic">自定义</span>
+                                                            <MinusCircleOutlined onClick={() => remove(name)} className="text-gray-400 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                <div className="px-4 py-3 bg-gray-50/30 border-t border-gray-100">
+                                                    <ButtonPro type="dashed" onClick={() => add()} block icon={<PlusOutlined />} size="middle">
+                                                        添加自定义环境变量
+                                                    </ButtonPro>
+                                                </div>
+                                            </>
+                                        )}
+                                    </Form.List>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Startup Command - Restored */}
-                    <div className="pt-4 border-t border-gray-100">
-                        <Form.Item label="Startup Command (启动命令)" name="command" className="mb-0" tooltip="由上方参数自动生成" rules={[{ required: true, message: '请输入启动命令' }]}>
-                            <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} className="font-mono bg-gray-50 text-gray-600 rounded-lg" placeholder="python train.py ..." />
-                        </Form.Item>
-                    </div>
-                </CardPro>
-
-                {/* Section 3: Resource Config */}
-                <CardPro
-                    title={<><CloudServerOutlined className="mr-2 text-tech-purple" />资源配置</>}
-                    className="shadow-sm"
-                >
-                    <Row gutter={24} className="mb-2">
-                        <Col span={12}>
-                            <Form.Item label="资源池选择" name="resourcePool">
-                                <Select
-                                    onChange={setSelectedPool}
-                                    options={Object.entries(resourcePools).map(([key, val]) => ({ label: val.label, value: key }))}
-                                />
+                        {/* Startup Command - Restored */}
+                        <div className="pt-4 border-t border-gray-100">
+                            <Form.Item label="Startup Command (启动命令)" name="command" className="mb-0" tooltip="由上方参数自动生成" rules={[{ required: true, message: '请输入启动命令' }]}>
+                                <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} className="font-mono bg-gray-50 text-gray-600 rounded-lg" placeholder="python train.py ..." />
                             </Form.Item>
-                        </Col>
-                        <Col span={6}>
-                            <Form.Item label="计算架构 (Architecture)">
-                                <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200">
-                                    {arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
-                                </div>
-                            </Form.Item>
-                        </Col>
-                        <Col span={6}>
-                            <Form.Item label="网卡接口" name="network">
-                                <Select placeholder="选择网络接口">
-                                    <Option value="eth0">eth0 (Default)</Option>
-                                    <Option value="ib0">InfiniBand (ib0)</Option>
-                                </Select>
-                            </Form.Item>
-                        </Col>
-                    </Row>
-
-                    <div className="bg-gray-50/80 rounded-lg p-5 mb-8 border border-gray-100">
-                        <div className="flex justify-between items-center mb-4">
-                            <Text strong className="text-gray-700 text-base">{poolInfo.desc}</Text>
-                            <Tag color="blue" className="px-2 py-1 text-sm">{poolInfo.gpuType}</Tag>
                         </div>
-                        <Row gutter={[48, 24]}>
-                            <Col span={8}>
-                                <Statistic title="CPU Free" value={poolInfo.cpuFree} suffix={"/ " + poolInfo.cpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                <Progress percent={(poolInfo.cpuFree / poolInfo.cpuTotal) * 100} size="small" showInfo={false} strokeColor="#4caf50" trailColor="#e0e0e0" className="mt-2" />
+                    </CardPro>
+
+                    {/* Section 3: Resource Config */}
+                    <CardPro
+                        title={<><CloudServerOutlined className="mr-2 text-tech-purple" />资源配置</>}
+                        className="shadow-sm"
+                    >
+                        <Row gutter={24} className="mb-2">
+                            <Col span={12}>
+                                <Form.Item label="资源池选择" name="resourcePool">
+                                    <Select
+                                        onChange={setSelectedPool}
+                                        options={Object.entries(resourcePools).map(([key, val]) => ({ label: val.label, value: key }))}
+                                    />
+                                </Form.Item>
                             </Col>
-                            <Col span={8}>
-                                <Statistic title="RAM Free (GiB)" value={poolInfo.memFree} suffix={"/ " + poolInfo.memTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                <Progress percent={(poolInfo.memFree / poolInfo.memTotal) * 100} size="small" showInfo={false} strokeColor="#2f54eb" trailColor="#e0e0e0" className="mt-2" />
+                            <Col span={6}>
+                                <Form.Item label="计算架构 (Architecture)">
+                                    <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200">
+                                        {arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
+                                    </div>
+                                </Form.Item>
                             </Col>
-                            <Col span={8}>
-                                <Statistic title="GPU Free" value={poolInfo.gpuFree} suffix={"/ " + poolInfo.gpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                <Progress percent={(poolInfo.gpuFree / poolInfo.gpuTotal) * 100} size="small" showInfo={false} strokeColor="#722ed1" trailColor="#e0e0e0" className="mt-2" />
+                            <Col span={6}>
+                                <Form.Item label="网卡接口" name="network">
+                                    <Select placeholder="选择网络接口">
+                                        <Option value="eth0">eth0 (Default)</Option>
+                                        <Option value="ib0">InfiniBand (ib0)</Option>
+                                    </Select>
+                                </Form.Item>
                             </Col>
                         </Row>
-                    </div>
 
-                    <Row gutter={24}>
-                        <Col span={8}>
-                            <Form.Item label="CPU 申请" name="cpu">
-                                <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
-                            </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                            <Form.Item label="内存申请" name="memory">
-                                <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
-                            </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                            <Form.Item label="GPU 申请" name="gpu">
-                                <InputNumber min={0} max={poolInfo.gpuFree} disabled={poolInfo.gpuTotal === 0} addonAfter="Cards" className="w-full" />
-                            </Form.Item>
-                        </Col>
-                        {poolInfo.gpuTotal > 0 && (
-                            <Col span={24} className="flex justify-end items-center text-gray-400 mt-[-12px]">
-                                <ThunderboltOutlined className="mr-2 text-yellow-500 text-lg" />
-                                <span className="text-sm">加速卡型号: {poolInfo.gpuType}</span>
+                        <div className="bg-gray-50/80 rounded-lg p-5 mb-8 border border-gray-100">
+                            <div className="flex justify-between items-center mb-4">
+                                <Text strong className="text-gray-700 text-base">{poolInfo.desc}</Text>
+                                <Tag color="blue" className="px-2 py-1 text-sm">{poolInfo.gpuType}</Tag>
+                            </div>
+                            <Row gutter={[48, 24]}>
+                                <Col span={8}>
+                                    <Statistic title="CPU Free" value={poolInfo.cpuFree} suffix={"/ " + poolInfo.cpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
+                                    <Progress percent={(poolInfo.cpuFree / poolInfo.cpuTotal) * 100} size="small" showInfo={false} strokeColor="#4caf50" trailColor="#e0e0e0" className="mt-2" />
+                                </Col>
+                                <Col span={8}>
+                                    <Statistic title="RAM Free (GiB)" value={poolInfo.memFree} suffix={"/ " + poolInfo.memTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
+                                    <Progress percent={(poolInfo.memFree / poolInfo.memTotal) * 100} size="small" showInfo={false} strokeColor="#2f54eb" trailColor="#e0e0e0" className="mt-2" />
+                                </Col>
+                                <Col span={8}>
+                                    <Statistic title="GPU Free" value={poolInfo.gpuFree} suffix={"/ " + poolInfo.gpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
+                                    <Progress percent={(poolInfo.gpuFree / poolInfo.gpuTotal) * 100} size="small" showInfo={false} strokeColor="#722ed1" trailColor="#e0e0e0" className="mt-2" />
+                                </Col>
+                            </Row>
+                        </div>
+
+                        <Row gutter={24}>
+                            <Col span={6}>
+                                <Form.Item label="CPU 申请" name="cpu">
+                                    <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
+                                </Form.Item>
                             </Col>
-                        )}
-                    </Row>
-                </CardPro >
-            </div >
-        </Form >
+                            <Col span={6}>
+                                <Form.Item label="内存申请" name="memory">
+                                    <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
+                                </Form.Item>
+                            </Col>
+                            <Col span={6}>
+                                <Form.Item label="GPU 申请" name="gpu">
+                                    <InputNumber min={0} max={poolInfo.gpuFree} disabled={poolInfo.gpuTotal === 0} addonAfter="Cards" className="w-full" />
+                                </Form.Item>
+                            </Col>
+                            <Col span={6}>
+                                <Form.Item
+                                    label={
+                                        <div className="flex items-center justify-between w-full gap-2">
+                                            <span>实例数量 (Pod)</span>
+                                            {(() => {
+                                                const cpu = Form.useWatch('cpu', form) || 0;
+                                                const mem = Form.useWatch('memory', form) || 0;
+                                                const gpu = Form.useWatch('gpu', form) || 0;
+
+                                                let maxReplicas = 999;
+                                                if (cpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.cpuFree / cpu));
+                                                if (mem > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.memFree / mem));
+                                                if (gpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.gpuFree / gpu));
+                                                // 修正：如果资源池无 GPU 且需求为 0，不限制 GPU
+                                                if (poolInfo.gpuType === 'None' && gpu === 0) {
+                                                    // no-op
+                                                } else if (gpu === 0 && poolInfo.gpuTotal > 0) {
+                                                    // 请求 0 GPU 在 GPU 节点，不按 GPU 限制
+                                                }
+
+                                                maxReplicas = Math.max(0, maxReplicas);
+
+                                                // 实时更新 max 值限制输入
+                                                // 注意：这里是在 render 中逻辑，最好是在 effect 中可以，但 InputNumber 的 max 可以直接用
+                                                return <span className="text-xs text- tech-blue bg-blue-50 px-1.5 py-0.5 rounded">Max: {maxReplicas}</span>;
+                                            })()}
+                                        </div>
+                                    }
+                                    name="replicas"
+                                    initialValue={1}
+                                >
+                                    {(() => {
+                                        // 内部重新计算一次 max 用于 InputNumber 的属性
+                                        // 由于 Scope 问题，这里重复一下简单逻辑或提取函数
+                                        const cpu = Form.useWatch('cpu', form) || 0;
+                                        const mem = Form.useWatch('memory', form) || 0;
+                                        const gpu = Form.useWatch('gpu', form) || 0;
+                                        let max = 100;
+                                        if (cpu > 0) max = Math.min(max, Math.floor(poolInfo.cpuFree / cpu));
+                                        if (mem > 0) max = Math.min(max, Math.floor(poolInfo.memFree / mem));
+                                        if (gpu > 0) max = Math.min(max, Math.floor(poolInfo.gpuFree / gpu));
+
+                                        return <InputNumber min={1} max={Math.max(1, max)} className="w-full" />;
+                                    })()}
+                                </Form.Item>
+                            </Col>
+                            {poolInfo.gpuTotal > 0 && (
+                                <Col span={24} className="flex justify-end items-center text-gray-400 mt-[-12px]">
+                                    <ThunderboltOutlined className="mr-2 text-yellow-500 text-lg" />
+                                    <span className="text-sm">加速卡型号: {poolInfo.gpuType}</span>
+                                </Col>
+                            )}
+                        </Row>
+                    </CardPro>
+                </div>
+            </Form>
+
+            {/* Common Config Modal */}
+            <CommonConfigModal
+                open={isCommonConfigModalOpen}
+                onClose={() => setIsCommonConfigModalOpen(false)}
+                onSelect={handleLoadCommonConfig}
+            />
+
+            {/* Save Config Modal */}
+            <SaveConfigModal
+                open={isSaveConfigModalOpen}
+                onClose={() => setIsSaveConfigModalOpen(false)}
+                config={form.getFieldsValue()}
+            />
+        </>
     );
 };
 

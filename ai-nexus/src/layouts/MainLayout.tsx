@@ -9,7 +9,8 @@ import {
     AppstoreAddOutlined,
     DatabaseOutlined,
     MenuUnfoldOutlined,
-    MenuFoldOutlined
+    MenuFoldOutlined,
+    SettingOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
@@ -34,10 +35,12 @@ function getItem(
 
 const items: MenuItem[] = [
     getItem('开发环境', '/development', <CodeOutlined />),
-    getItem('训练/评估', '/training', <ExperimentOutlined />),
+    getItem('训练', '/training', <ExperimentOutlined />),
+    getItem('微调/评估', '/finetune', <ExperimentOutlined />),
     getItem('推理', '/inference', <RocketOutlined />),
     getItem('模型仓库', '/models', <AppstoreAddOutlined />),
     getItem('数据集', '/datasets', <DatabaseOutlined />),
+    getItem('常用配置', '/configs', <SettingOutlined />),
     getItem('AI-Proxy', '/proxy', <ApiOutlined />),
 ];
 

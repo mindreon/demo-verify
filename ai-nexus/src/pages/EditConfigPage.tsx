@@ -1,0 +1,139 @@
+import React, { useState, useEffect } from 'react';
+import { Form, Breadcrumb, message, Tag, Input, Select } from 'antd';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import JobConfigForm from '../components/features/JobConfigForm';
+import type { JobConfigValues } from '../components/features/JobConfigForm';
+import PageContainer from '../components/base/PageContainer';
+import CardPro from '../components/base/CardPro';
+import ButtonPro from '../components/base/ButtonPro';
+import {
+    getCommonConfigs,
+    updateCommonConfig,
+    categoryLabels,
+    categoryColors,
+} from '../data/commonConfigs';
+import type { CommonConfig, ConfigCategory } from '../data/commonConfigs';
+
+const EditConfigPage: React.FC = () => {
+    const navigate = useNavigate();
+    const { id } = useParams<{ id: string }>();
+    const [form] = Form.useForm<JobConfigValues>();
+    const [metaForm] = Form.useForm();
+    const [config, setConfig] = useState<CommonConfig | null>(null);
+
+    useEffect(() => {
+        const configs = getCommonConfigs();
+        const found = configs.find(c => c.id === id);
+        if (found) {
+            setConfig(found);
+            form.setFieldsValue(found.config);
+            metaForm.setFieldsValue({
+                name: found.name,
+                category: found.category,
+                description: found.description,
+                icon: found.icon,
+            });
+        } else {
+            message.error('配置不存在');
+            navigate('/configs');
+        }
+    }, [id, form, metaForm, navigate]);
+
+    const handleSave = () => {
+        Promise.all([
+            form.validateFields(),
+            metaForm.validateFields(),
+        ]).then(([configValues, metaValues]) => {
+            if (config) {
+                updateCommonConfig(config.id, {
+                    name: metaValues.name,
+                    category: metaValues.category,
+                    description: metaValues.description,
+                    icon: metaValues.icon,
+                    config: configValues,
+                });
+                message.success('配置已保存');
+                navigate('/configs');
+            }
+        }).catch(info => {
+            console.log('Validate Failed:', info);
+        });
+    };
+
+    if (!config) {
+        return null;
+    }
+
+    return (
+        <PageContainer>
+            <Breadcrumb items={[
+                { title: <Link to="/configs">常用配置</Link> },
+                { title: '编辑配置' }
+            ]} className="mb-6" />
+
+            <div className="max-w-7xl mx-auto">
+                <div className="mb-8 flex justify-between items-start">
+                    <div className="flex items-center gap-3">
+                        {config.icon && <span className="text-3xl">{config.icon}</span>}
+                        <div>
+                            <h1 className="text-3xl font-bold text-gray-800">编辑配置</h1>
+                            <p className="text-gray-500 mt-2">修改配置的基本信息和参数设置</p>
+                        </div>
+                    </div>
+                    <Tag color={categoryColors[config.category]} className="text-sm px-3 py-1">
+                        {categoryLabels[config.category]}
+                    </Tag>
+                </div>
+
+                <div className="mb-24">
+                    {/* 基本信息 */}
+                    <CardPro title="基本信息" className="mb-6 shadow-sm">
+                        <Form form={metaForm} layout="vertical">
+                            <div className="grid grid-cols-2 gap-6">
+                                <Form.Item
+                                    name="name"
+                                    label="配置名称"
+                                    rules={[{ required: true, message: '请输入配置名称' }]}
+                                >
+                                    <Input placeholder="配置名称" />
+                                </Form.Item>
+                                <Form.Item
+                                    name="category"
+                                    label="配置类型"
+                                    rules={[{ required: true, message: '请选择配置类型' }]}
+                                >
+                                    <Select
+                                        placeholder="选择类型"
+                                        options={Object.entries(categoryLabels).map(([key, label]) => ({
+                                            value: key as ConfigCategory,
+                                            label,
+                                        }))}
+                                    />
+                                </Form.Item>
+                            </div>
+                            <div className="grid grid-cols-4 gap-6">
+                                <Form.Item name="icon" label="图标 (Emoji)">
+                                    <Input placeholder="🚀" maxLength={2} />
+                                </Form.Item>
+                                <Form.Item name="description" label="描述" className="col-span-3">
+                                    <Input placeholder="配置描述" />
+                                </Form.Item>
+                            </div>
+                        </Form>
+                    </CardPro>
+
+                    {/* 配置参数 */}
+                    <JobConfigForm form={form} />
+                </div>
+
+                {/* Footer Action Bar */}
+                <div className="fixed bottom-0 left-0 right-0 py-4 px-8 bg-white/80 backdrop-blur-md border-t border-gray-200 flex justify-end gap-4 z-50 shadow-[0_-4px_6px_rgba(0,0,0,0.02)]">
+                    <ButtonPro size="large" onClick={() => navigate('/configs')}>取消</ButtonPro>
+                    <ButtonPro size="large" type="primary" gradient onClick={handleSave}>保存配置</ButtonPro>
+                </div>
+            </div>
+        </PageContainer>
+    );
+};
+
+export default EditConfigPage;

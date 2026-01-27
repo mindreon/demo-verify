@@ -2,15 +2,21 @@ import React from 'react';
 import { ConfigProvider, theme } from 'antd';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
-// Placeholder pages - will be created later
+// Pages
 import DevEnvPage from './pages/DevEnvPage';
+import CreateDevEnvPage from './pages/CreateDevEnvPage';
 import TrainingPage from './pages/TrainingPage';
 import CreateTrainingPage from './pages/CreateTrainingPage';
+import FineTunePage from './pages/FineTunePage';
+import CreateFineTunePage from './pages/CreateFineTunePage';
 import InferencePage from './pages/InferencePage';
 import CreateInferencePage from './pages/CreateInferencePage';
 import AIProxyPage from './pages/AIProxyPage';
 import ModelPage from './pages/ModelPage';
 import DatasetPage from './pages/DatasetPage';
+import CommonConfigPage from './pages/CommonConfigPage';
+import EditConfigPage from './pages/EditConfigPage';
+import JobDetailPage from './pages/JobDetailPage';
 
 const App: React.FC = () => {
   return (
@@ -38,12 +44,19 @@ const App: React.FC = () => {
           <Route path="/" element={<MainLayout />}>
             <Route index element={<Navigate to="/development" replace />} />
             <Route path="development" element={<DevEnvPage />} />
+            <Route path="development/new" element={<CreateDevEnvPage />} />
             <Route path="training" element={<TrainingPage />} />
             <Route path="training/new" element={<CreateTrainingPage />} />
+            <Route path="training/:id" element={<JobDetailPage />} />
+            <Route path="finetune" element={<FineTunePage />} />
+            <Route path="finetune/new" element={<CreateFineTunePage />} />
+            <Route path="finetune/:id" element={<JobDetailPage />} />
             <Route path="inference" element={<InferencePage />} />
             <Route path="inference/new" element={<CreateInferencePage />} />
             <Route path="models/*" element={<ModelPage />} />
             <Route path="datasets/*" element={<DatasetPage />} />
+            <Route path="configs" element={<CommonConfigPage />} />
+            <Route path="configs/:id/edit" element={<EditConfigPage />} />
             <Route path="proxy" element={<AIProxyPage />} />
           </Route>
         </Routes>

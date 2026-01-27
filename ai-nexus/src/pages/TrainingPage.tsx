@@ -29,7 +29,14 @@ const TrainingPage: React.FC = () => {
 
 
     const columnsTraining = [
-        { title: '任务名称', dataIndex: 'name', key: 'name', render: (text: string) => <a href="#" className="font-medium text-tech-blue hover:underline">{text}</a> },
+        {
+            title: '任务名称',
+            dataIndex: 'name',
+            key: 'name',
+            render: (text: string, record: typeof trainingData[0]) => (
+                <a onClick={() => navigate(`/training/${record.key}`)} className="font-medium text-tech-blue hover:underline cursor-pointer">{text}</a>
+            )
+        },
         {
             title: '任务分组',
             dataIndex: 'group',
@@ -55,9 +62,9 @@ const TrainingPage: React.FC = () => {
         {
             title: '操作',
             key: 'action',
-            render: () => (
+            render: (_: unknown, record: typeof trainingData[0]) => (
                 <Space size="middle">
-                    <ButtonPro type="link" size="small" className="p-0 text-tech-blue">详情</ButtonPro>
+                    <ButtonPro type="link" size="small" className="p-0 text-tech-blue" onClick={() => navigate(`/training/${record.key}`)}>详情</ButtonPro>
                     <ButtonPro type="link" size="small" danger className="p-0">停止</ButtonPro>
                 </Space>
             ),
@@ -65,7 +72,14 @@ const TrainingPage: React.FC = () => {
     ];
 
     const columnsEvaluation = [
-        { title: '评估任务', dataIndex: 'name', key: 'name', render: (text: string) => <a href="#" className="font-medium text-tech-blue hover:underline">{text}</a> },
+        {
+            title: '评估任务',
+            dataIndex: 'name',
+            key: 'name',
+            render: (text: string, record: typeof evaluationData[0]) => (
+                <a onClick={() => navigate(`/training/${record.key}?type=evaluation`)} className="font-medium text-tech-blue hover:underline cursor-pointer">{text}</a>
+            )
+        },
         {
             title: '任务分组',
             dataIndex: 'group',

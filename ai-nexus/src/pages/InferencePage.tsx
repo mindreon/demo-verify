@@ -3,6 +3,7 @@ import { Space, Badge } from 'antd';
 import { PlusOutlined, ReloadOutlined, RocketOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
+import CardPro from '../components/base/CardPro';
 import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
@@ -10,7 +11,7 @@ const InferencePage: React.FC = () => {
     const navigate = useNavigate();
 
     const columns = [
-        { title: '服务名称', dataIndex: 'name', key: 'name', render: (t: string) => <span className="font-bold text-gray-800">{t}</span> },
+        { title: '服务名称', dataIndex: 'name', key: 'name', render: (t: string) => <a href="#" className="font-medium text-tech-blue hover:underline">{t}</a> },
         {
             title: '服务分组',
             dataIndex: 'group',
@@ -32,8 +33,8 @@ const InferencePage: React.FC = () => {
             key: 'action',
             render: () => (
                 <Space size="middle">
-                    <ButtonPro type="link" size="small" className="p-0">监控</ButtonPro>
-                    <ButtonPro type="link" size="small" className="p-0">扩缩容</ButtonPro>
+                    <ButtonPro type="link" size="small" className="p-0 text-tech-blue">监控</ButtonPro>
+                    <ButtonPro type="link" size="small" className="p-0 text-gray-500">扩缩容</ButtonPro>
                     <ButtonPro type="link" size="small" danger className="p-0">下线</ButtonPro>
                 </Space>
             )
@@ -46,28 +47,28 @@ const InferencePage: React.FC = () => {
     ];
 
     return (
-        <PageContainer>
-            <div className="mb-6 flex justify-between items-center">
-                <div>
-                    <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
-                        推理服务管理 (Inference)
-                    </h1>
-                    <p className="text-gray-500 mt-1">管理在线推理服务的生命周期、扩缩容及流量策略</p>
-                </div>
-                <Space>
-                    <ButtonPro icon={<ReloadOutlined />}>刷新</ButtonPro>
-                    <ButtonPro type="primary" icon={<PlusOutlined />} gradient onClick={() => navigate('/inference/new')}>
-                        部署服务
-                    </ButtonPro>
-                </Space>
-            </div>
-
-            <TablePro
-                cardTitle={<><RocketOutlined className="mr-2 text-tech-blue" />在线服务列表</>}
-                dataSource={data}
-                columns={columns}
-                pagination={{ pageSize: 10 }}
-            />
+        <PageContainer maxWidth="max-w-full">
+            <CardPro
+                className="min-h-[600px] shadow-sm"
+                title={
+                    <div className="flex items-center gap-4">
+                        <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
+                            推理服务
+                        </span>
+                        <RocketOutlined className="text-tech-blue" />
+                    </div>
+                }
+                extra={
+                    <Space>
+                        <ButtonPro icon={<ReloadOutlined />}>刷新</ButtonPro>
+                        <ButtonPro type="primary" icon={<PlusOutlined />} gradient onClick={() => navigate('/inference/new')}>
+                            部署服务
+                        </ButtonPro>
+                    </Space>
+                }
+            >
+                <TablePro dataSource={data} columns={columns} pagination={{ pageSize: 10 }} />
+            </CardPro>
         </PageContainer>
     );
 };

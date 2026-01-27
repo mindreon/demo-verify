@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Form, Breadcrumb, message } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
+import { FolderOpenOutlined } from '@ant-design/icons';
 import JobConfigForm from '../components/features/JobConfigForm';
 import type { JobConfigValues } from '../components/features/JobConfigForm';
+import CommonConfigModal from '../components/features/CommonConfigModal';
 import PageContainer from '../components/base/PageContainer';
-
 import ButtonPro from '../components/base/ButtonPro';
 
 
@@ -12,6 +13,11 @@ import ButtonPro from '../components/base/ButtonPro';
 const CreateTrainingPage: React.FC = () => {
     const navigate = useNavigate();
     const [form] = Form.useForm<JobConfigValues>();
+    const [isCommonConfigModalOpen, setIsCommonConfigModalOpen] = useState(false);
+
+    const handleLoadCommonConfig = (config: Partial<JobConfigValues>) => {
+        form.setFieldsValue(config);
+    };
 
     const handleCreate = () => {
         form.validateFields().then(values => {
@@ -31,9 +37,18 @@ const CreateTrainingPage: React.FC = () => {
             ]} className="mb-6" />
 
             <div className="max-w-7xl mx-auto">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-800">新建训练任务</h1>
-                    <p className="text-gray-500 mt-2">配置计算资源、镜像与超参数以启动新的训练作业</p>
+                <div className="mb-8 flex justify-between items-start">
+                    <div>
+                        <h1 className="text-3xl font-bold text-gray-800">新建训练任务</h1>
+                        <p className="text-gray-500 mt-2">配置计算资源、镜像与超参数以启动新的训练作业</p>
+                    </div>
+                    <ButtonPro
+                        type="default"
+                        icon={<FolderOpenOutlined />}
+                        onClick={() => setIsCommonConfigModalOpen(true)}
+                    >
+                        从常用配置加载
+                    </ButtonPro>
                 </div>
 
                 <div className="mb-24">
@@ -47,6 +62,13 @@ const CreateTrainingPage: React.FC = () => {
                     <ButtonPro size="large" onClick={() => navigate('/training')}>取消</ButtonPro>
                     <ButtonPro size="large" type="primary" gradient onClick={handleCreate}>提交任务</ButtonPro>
                 </div>
+
+                {/* Common Config Modal */}
+                <CommonConfigModal
+                    open={isCommonConfigModalOpen}
+                    onClose={() => setIsCommonConfigModalOpen(false)}
+                    onSelect={handleLoadCommonConfig}
+                />
             </div>
         </PageContainer>
     );
