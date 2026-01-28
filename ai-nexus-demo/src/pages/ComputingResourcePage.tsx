@@ -1,6 +1,6 @@
 import React from 'react';
-import { Tabs, Table, Tag, Card, Progress, Row, Col, Typography, Space, Badge } from 'antd';
-import { HddOutlined, AppstoreOutlined, DashboardOutlined } from '@ant-design/icons';
+import { Tabs, Table, Tag, Card, Progress, Row, Col, Typography, Badge } from 'antd';
+import { HddOutlined, DashboardOutlined } from '@ant-design/icons';
 import { mockNodes, mockResourcePools } from '../data/mockResources';
 import ResourcePoolCard from '../components/common/ResourcePoolCard';
 import type { NodeInfo } from '../types/resource';

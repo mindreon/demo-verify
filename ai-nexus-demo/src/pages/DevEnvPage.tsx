@@ -1,6 +1,6 @@
 import React from 'react';
-import { Space, Badge, Dropdown, Tooltip, ConfigProvider } from 'antd';
-import { PlusOutlined, ReloadOutlined, CodeOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined, PoweroffOutlined } from '@ant-design/icons';
+import { Space, Badge, Dropdown, Tooltip } from 'antd';
+import { PlusOutlined, ReloadOutlined, CodeOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';

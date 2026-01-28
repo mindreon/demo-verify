@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Card, Timeline, Tree, Empty, Row, Col, Space, Radio } from 'antd';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio } from 'antd';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import {
     SettingOutlined,
     FileTextOutlined,
     FolderOutlined,
     LineChartOutlined,
-    CheckCircleOutlined,
-    ClockCircleOutlined,
+
     FileOutlined,
     FolderOpenOutlined,
     PauseCircleOutlined,
@@ -19,7 +18,7 @@ import {
     CopyOutlined,
     QuestionCircleOutlined,
     PlusOutlined,
-    AreaChartOutlined,
+
     BugOutlined,
 } from '@ant-design/icons';
 import PageContainer from '../components/base/PageContainer';
@@ -240,7 +239,7 @@ const JobDetailPage: React.FC = () => {
 
     // Determine type from path
     const isDevelopment = location.pathname.startsWith('/development');
-    const isTraining = location.pathname.startsWith('/training');
+
     const isFineTune = location.pathname.startsWith('/finetune');
 
     const type = isDevelopment ? 'development' : (isFineTune ? 'finetune' : 'training');
