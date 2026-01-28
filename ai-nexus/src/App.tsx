@@ -46,6 +46,7 @@ const App: React.FC = () => {
             <Route index element={<Navigate to="/development" replace />} />
             <Route path="development" element={<DevEnvPage />} />
             <Route path="development/new" element={<CreateDevEnvPage />} />
+            <Route path="development/:id" element={<JobDetailPage />} />
             <Route path="training" element={<TrainingPage />} />
             <Route path="training/new" element={<CreateTrainingPage />} />
             <Route path="training/:id" element={<JobDetailPage />} />

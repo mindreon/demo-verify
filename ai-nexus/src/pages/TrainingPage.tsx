@@ -1,32 +1,102 @@
 
 import React, { useState } from 'react';
-import { Space, Badge } from 'antd';
-import { PlusOutlined, ReloadOutlined, ExperimentOutlined, DashboardOutlined } from '@ant-design/icons';
+import { Space, Badge, Dropdown } from 'antd';
+import { PlusOutlined, ReloadOutlined, ExperimentOutlined, DashboardOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
-
-
 // Mock Data for Training Jobs
 const trainingData = [
-    { key: '1', name: 'Llama2-7b-FineTune', group: 'NLP-Team', status: 'Running', baseModel: 'Llama2-7b', dataset: 'alpaca-zh', duration: '2h 15m', user: 'admin' },
-    { key: '2', name: 'ChatGLM3-LoRA', group: 'NLP-Team', status: 'Completed', baseModel: 'ChatGLM3-6b', dataset: 'identity-dataset', duration: '4h 30m', user: 'dev_team' },
-    { key: '3', name: 'Baichuan2-SFT', group: 'Medical-Research', status: 'Failed', baseModel: 'Baichuan2-13b', dataset: 'medical-dialogue', duration: '15m', user: 'researcher_1' },
+    {
+        key: '1',
+        name: 'Llama2-7b-FineTune',
+        group: 'NLP-Team',
+        status: 'Running',
+        replicas: 2,
+        replicaDetail: ['Running', 'Running'],
+        image: 'llama2-7b-train:v1',
+        baseModel: 'Llama2-7b',
+        dataset: 'alpaca-zh',
+        resources: 'GPU: 8x A100',
+        user: 'admin',
+        createdAt: '2023-10-25 09:00:00'
+    },
+    {
+        key: '2',
+        name: 'ChatGLM3-LoRA',
+        group: 'NLP-Team',
+        status: 'Completed',
+        replicas: 1,
+        image: 'chatglm3-lora:v2',
+        baseModel: 'ChatGLM3-6b',
+        dataset: 'identity-dataset',
+        resources: 'GPU: 2x A100', // Mock
+        user: 'dev_team',
+        createdAt: '2023-10-26 10:30:00'
+    },
+    {
+        key: '3',
+        name: 'Baichuan2-SFT',
+        group: 'Medical-Research',
+        status: 'Failed',
+        replicas: 1,
+        image: 'baichuan2-sft:v1',
+        baseModel: 'Baichuan2-13b',
+        dataset: 'medical-dialogue',
+        resources: 'GPU: 4x A100', // Mock
+        user: 'researcher_1',
+        createdAt: '2023-10-27 15:45:00'
+    },
 ];
 
-// Mock Data for Evaluation Jobs
+// Mock Data for Evaluation Jobs (Fixed: Added missing data)
 const evaluationData = [
-    { key: '1', name: 'Llama2-Eval-C-Eval', group: 'NLP-Team', status: 'Completed', model: 'Llama2-7b-FineTune-v1', dataset: 'c-eval', metric: 'Accuracy: 78.5%', completedAt: '2023-10-25 14:00' },
-    { key: '2', name: 'ChatGLM3-Eval-CMMLU', group: 'NLP-Team', status: 'Running', model: 'ChatGLM3-LoRA-v2', dataset: 'cmmlu', metric: '-', completedAt: '-' },
+    {
+        key: 'e1',
+        name: 'Llama2-Eval-MMLU',
+        group: 'NLP-Team',
+        status: 'Completed',
+        replicas: 1,
+        image: 'eval-harness:v1',
+        model: 'Llama2-7b-FineTune',
+        dataset: 'MMLU',
+        resources: 'GPU: 1x A100',
+        user: 'admin',
+        createdAt: '2023-10-28 10:00:00'
+    }
 ];
 
 const TrainingPage: React.FC = () => {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('training');
 
+    const renderStatus = (status: string, replicas: number, detail?: string[]) => {
+        const getStatusColor = (s: string) => {
+            if (s === 'Running') return 'processing';
+            if (s === 'Completed') return 'success';
+            if (s === 'Failed' || s === 'Error') return 'error';
+            if (s === 'Pending') return 'warning';
+            return 'default';
+        };
+
+        const dots = [];
+        const limit = Math.min(replicas || 1, 5);
+        for (let i = 0; i < limit; i++) {
+            const specificStatus = detail && detail[i] ? detail[i] : status;
+            const color = getStatusColor(specificStatus);
+            dots.push(<Badge key={i} status={color as any} />);
+        }
+
+        return (
+            <Space size={2}>
+                {dots}
+                <span className="ml-1">{status}</span>
+            </Space>
+        );
+    };
 
     const columnsTraining = [
         {
@@ -47,27 +117,96 @@ const TrainingPage: React.FC = () => {
             title: '状态',
             dataIndex: 'status',
             key: 'status',
-            render: (status: string) => {
-                let color = 'default';
-                if (status === 'Running') color = 'processing';
-                if (status === 'Completed') color = 'success';
-                if (status === 'Failed') color = 'error';
-                return <Badge status={color as any} text={status} />;
+            render: (status: string, record: any) => renderStatus(status, record.replicas)
+        },
+        {
+            title: '实例数',
+            dataIndex: 'replicas',
+            key: 'replicas',
+            render: (replicas: number, record: any) => {
+                if (!replicas || replicas <= 1) return replicas || 1;
+
+                const details = record.replicaDetail || Array(replicas).fill(record.status || 'Running');
+
+                const items = details.map((status: string, idx: number) => {
+                    let badgeStatus = 'default';
+                    if (status === 'Running' || status === 'Healthy') badgeStatus = 'processing';
+                    else if (status === 'Pending') badgeStatus = 'warning';
+                    else if (status === 'Error' || status === 'Failed') badgeStatus = 'error';
+                    else if (status === 'Completed') badgeStatus = 'success';
+
+                    return {
+                        key: `${idx}`,
+                        label: (
+                            <div className="flex items-center justify-between gap-3 min-w-[120px]">
+                                <span className="font-mono text-gray-600">Worker-{idx}</span>
+                                <Badge status={badgeStatus as any} text={status} />
+                            </div>
+                        )
+                    };
+                });
+
+                return (
+                    <Dropdown menu={{ items }} placement="bottom">
+                        <span className="cursor-pointer font-medium text-tech-blue bg-blue-50 px-2 py-0.5 rounded border border-blue-100 hover:bg-blue-100 transition-colors">
+                            {replicas} ▾
+                        </span>
+                    </Dropdown>
+                );
             }
         },
+        { title: '镜像', dataIndex: 'image', key: 'image' },
         { title: '基础模型', dataIndex: 'baseModel', key: 'baseModel' },
         { title: '数据集', dataIndex: 'dataset', key: 'dataset', render: (text: string) => <span className="text-gray-500">{text}</span> },
-        { title: '运行时长', dataIndex: 'duration', key: 'duration' },
+        { title: '资源', dataIndex: 'resources', key: 'resources' },
         { title: '创建者', dataIndex: 'user', key: 'user' },
+        { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
         {
             title: '操作',
             key: 'action',
-            render: (_: unknown, record: typeof trainingData[0]) => (
-                <Space size="middle">
-                    <ButtonPro type="link" size="small" className="p-0 text-tech-blue" onClick={() => navigate(`/training/${record.key}`)}>详情</ButtonPro>
-                    <ButtonPro type="link" size="small" danger className="p-0">停止</ButtonPro>
-                </Space>
-            ),
+            render: (_: unknown, record: any) => {
+                const isRunning = record.status === 'Running' || record.status === 'Pending';
+
+                const items = [
+                    {
+                        key: 'delete',
+                        label: '删除',
+                        icon: <DeleteOutlined />,
+                        danger: true,
+                        disabled: isRunning,
+                    },
+                    {
+                        key: 'more',
+                        label: '更多',
+                    }
+                ];
+
+                return (
+                    <Space size="small">
+                        <ButtonPro
+                            type="link"
+                            size="small"
+                            icon={<PlayCircleOutlined />}
+                            className="p-0 text-tech-blue"
+                            disabled={record.status === 'Running'}
+                        >
+                            启动
+                        </ButtonPro>
+                        <ButtonPro
+                            type="link"
+                            size="small"
+                            icon={<PauseCircleOutlined />}
+                            className="p-0 text-gray-500"
+                            disabled={record.status !== 'Running'}
+                        >
+                            停止
+                        </ButtonPro>
+                        <Dropdown menu={{ items }} trigger={['click']}>
+                            <ButtonPro type="text" size="small" icon={<SettingOutlined />} className="p-0 text-gray-500" />
+                        </Dropdown>
+                    </Space>
+                );
+            },
         },
     ];
 
@@ -76,7 +215,7 @@ const TrainingPage: React.FC = () => {
             title: '评估任务',
             dataIndex: 'name',
             key: 'name',
-            render: (text: string, record: typeof evaluationData[0]) => (
+            render: (text: string, record: any) => (
                 <a onClick={() => navigate(`/training/${record.key}?type=evaluation`)} className="font-medium text-tech-blue hover:underline cursor-pointer">{text}</a>
             )
         },
@@ -90,25 +229,99 @@ const TrainingPage: React.FC = () => {
             title: '状态',
             dataIndex: 'status',
             key: 'status',
-            render: (status: string) => {
-                let color = 'default';
-                if (status === 'Running') color = 'processing';
-                if (status === 'Completed') color = 'success';
-                return <Badge status={color as any} text={status} />;
+            render: (status: string, record: any) => renderStatus(status, record.replicas)
+        },
+        {
+            title: '实例数',
+            dataIndex: 'replicas',
+            key: 'replicas',
+            render: (replicas: number, record: any) => {
+                if (!replicas || replicas <= 1) return replicas || 1;
+
+                const details = record.replicaDetail || Array(replicas).fill(record.status || 'Running');
+
+                const items = details.map((status: string, idx: number) => {
+                    let badgeStatus = 'default';
+                    if (status === 'Running' || status === 'Healthy') badgeStatus = 'processing';
+                    else if (status === 'Pending') badgeStatus = 'warning';
+                    else if (status === 'Error' || status === 'Failed') badgeStatus = 'error';
+                    else if (status === 'Completed') badgeStatus = 'success';
+
+                    return {
+                        key: `${idx}`,
+                        label: (
+                            <div className="flex items-center justify-between gap-3 min-w-[120px]">
+                                <span className="font-mono text-gray-600">Worker-{idx}</span>
+                                <Badge status={badgeStatus as any} text={status} />
+                            </div>
+                        )
+                    };
+                });
+
+                return (
+                    <Dropdown menu={{ items }} placement="bottom">
+                        <span className="cursor-pointer font-medium text-tech-blue bg-blue-50 px-2 py-0.5 rounded border border-blue-100 hover:bg-blue-100 transition-colors">
+                            {replicas} ▾
+                        </span>
+                    </Dropdown>
+                );
             }
         },
-        { title: '待评测模型', dataIndex: 'model', key: 'model' },
-        { title: '测试集', dataIndex: 'dataset', key: 'dataset' },
-        { title: '关键指标', dataIndex: 'metric', key: 'metric' },
-        { title: '完成时间', dataIndex: 'completedAt', key: 'completedAt' },
+        { title: '镜像', dataIndex: 'image', key: 'image' },
+        { title: '基础模型', dataIndex: 'model', key: 'model' }, // Map 'model' contextually
+        { title: '数据集', dataIndex: 'dataset', key: 'dataset' },
+        { title: '资源', dataIndex: 'resources', key: 'resources' },
+        { title: '创建者', dataIndex: 'user', key: 'user' },
+        { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
         {
             title: '操作',
             key: 'action',
-            render: () => (
-                <Space size="middle">
-                    <ButtonPro type="link" size="small" className="p-0 text-tech-blue">报告</ButtonPro>
-                </Space>
-            ),
+            render: (_: unknown, record: any) => {
+                // Determine if any replica is effectively running
+                // Status could be complex, simplifying for UI logic:
+                // If status implies activity (Running, Pending, Mixed usually means something is up), disable delete.
+                const isRunning = record.status === 'Running' || record.status === 'Mixed' || record.status === 'Pending';
+
+                const items = [
+                    {
+                        key: 'delete',
+                        label: '删除',
+                        icon: <DeleteOutlined />,
+                        danger: true,
+                        disabled: isRunning,
+                    },
+                    {
+                        key: 'more',
+                        label: '更多',
+                    }
+                ];
+
+                return (
+                    <Space size="small">
+                        <ButtonPro
+                            type="link"
+                            size="small"
+                            icon={<PlayCircleOutlined />}
+                            className="p-0 text-tech-blue"
+                            disabled={record.status === 'Running'}
+                        >
+                            启动
+                        </ButtonPro>
+                        <ButtonPro
+                            type="link"
+                            size="small"
+                            icon={<PauseCircleOutlined />}
+                            className="p-0 text-gray-500"
+                            disabled={record.status === 'Stopped' || record.status === 'Completed' || record.status === 'Failed'}
+                        >
+                            停止
+                        </ButtonPro>
+                        <Dropdown menu={{ items }} trigger={['click']}>
+                            <ButtonPro type="text" size="small" icon={<SettingOutlined />} className="p-0 text-gray-500" />
+                        </Dropdown>
+                    </Space>
+                );
+            },
         },
     ];
 
