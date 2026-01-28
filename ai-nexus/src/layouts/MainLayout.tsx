@@ -10,7 +10,8 @@ import {
     DatabaseOutlined,
     MenuUnfoldOutlined,
     MenuFoldOutlined,
-    SettingOutlined
+    SettingOutlined,
+    HddOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
@@ -41,6 +42,7 @@ const items: MenuItem[] = [
     getItem('模型仓库', '/models', <AppstoreAddOutlined />),
     getItem('数据集', '/datasets', <DatabaseOutlined />),
     getItem('常用配置', '/configs', <SettingOutlined />),
+    getItem('计算资源', '/resources', <HddOutlined />),
     getItem('AI-Proxy', '/proxy', <ApiOutlined />),
 ];
 

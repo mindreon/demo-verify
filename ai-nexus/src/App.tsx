@@ -17,6 +17,7 @@ import DatasetPage from './pages/DatasetPage';
 import CommonConfigPage from './pages/CommonConfigPage';
 import EditConfigPage from './pages/EditConfigPage';
 import JobDetailPage from './pages/JobDetailPage';
+import ComputingResourcePage from './pages/ComputingResourcePage';
 
 const App: React.FC = () => {
   return (
@@ -57,6 +58,7 @@ const App: React.FC = () => {
             <Route path="datasets/*" element={<DatasetPage />} />
             <Route path="configs" element={<CommonConfigPage />} />
             <Route path="configs/:id/edit" element={<EditConfigPage />} />
+            <Route path="resources" element={<ComputingResourcePage />} />
             <Route path="proxy" element={<AIProxyPage />} />
           </Route>
         </Routes>

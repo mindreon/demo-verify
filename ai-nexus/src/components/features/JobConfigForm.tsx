@@ -1,11 +1,15 @@
+
 import React, { useState, useEffect } from 'react';
-import { Form, Select, Radio, InputNumber, Row, Col, Statistic, Progress, Typography, Tag, Input, Space, Modal, Table, Button } from 'antd';
+import { Form, Select, Radio, InputNumber, Row, Col, Typography, Tag, Input, Space, Modal, Table, Button } from 'antd';
 import type { FormInstance } from 'antd';
 import { CloudServerOutlined, ThunderboltOutlined, BlockOutlined, AppstoreAddOutlined, MinusCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import ButtonPro from '../base/ButtonPro';
 import CardPro from '../base/CardPro';
 import CommonConfigModal from './CommonConfigModal';
 import SaveConfigModal from './SaveConfigModal';
+import ResourcePoolSelector from './ResourcePoolSelector';
+import NodeEligibilityList from './NodeEligibilityList';
+import { mockResourcePools, mockNodes } from '../../data/mockResources';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -39,6 +43,7 @@ export interface JobConfigValues {
     command: string;
     params: ParameterItem[];
     env: { key: string; value: string }[];
+    acceleratorModel?: string;
     replicas?: number;
 }
 
@@ -47,12 +52,7 @@ interface JobConfigFormProps {
     showSaveButton?: boolean;
 }
 
-// Mock Resource Pool Data
-const resourcePools: Record<string, { label: string; desc: string; cpuTotal: number; cpuFree: number; memTotal: number; memFree: number; gpuType: string; gpuTotal: number; gpuFree: number }> = {
-    'default': { label: '通用计算池 (Default)', desc: 'CPU 密集型任务', cpuTotal: 128, cpuFree: 64, memTotal: 512, memFree: 256, gpuType: 'None', gpuTotal: 0, gpuFree: 0 },
-    'gpu-a100': { label: '高性能训练池 (A100)', desc: '大规模模型训练', cpuTotal: 256, cpuFree: 120, memTotal: 1024, memFree: 800, gpuType: 'NVIDIA A100-80G', gpuTotal: 16, gpuFree: 8 },
-    'gpu-4090': { label: '推理实验池 (RTX 4090)', desc: '轻量级推理与开发', cpuTotal: 64, cpuFree: 32, memTotal: 256, memFree: 128, gpuType: 'NVIDIA RTX 4090', gpuTotal: 8, gpuFree: 2 },
-};
+// Local mock data removed in favor of shared mockResources.ts
 
 const ModelSelector: React.FC<{ value?: string; onChange?: (value: string | undefined) => void }> = ({ value, onChange }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -169,7 +169,7 @@ const DatasetSelector: React.FC<{ value?: string[]; onChange?: (value: string[])
                         return (
                             <div
                                 key={d.value}
-                                className={`flex items-center justify-between p-3 border rounded cursor-pointer transition-colors ${checked ? 'border-tech-blue bg-blue-50/30' : 'border-gray-100 hover:bg-gray-50'}`}
+                                className={`flex items - center justify - between p - 3 border rounded cursor - pointer transition - colors ${checked ? 'border-tech-blue bg-blue-50/30' : 'border-gray-100 hover:bg-gray-50'} `}
                                 onClick={() => toggleSelect(d.value)}
                             >
                                 <div>
@@ -365,7 +365,7 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
                 onCancel={() => setIsModalOpen(false)}
                 width={1200}
                 onOk={handleImport}
-                okText={`导入选中参数 (${selectedRowKeys.length})`}
+                okText={`导入选中参数(${selectedRowKeys.length})`}
                 cancelText="取消"
             >
                 <div className="flex h-[600px] border border-gray-200 rounded-lg overflow-hidden">
@@ -374,10 +374,10 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
                         {templates.map((t, idx) => (
                             <div
                                 key={idx}
-                                className={`p-4 border-b border-gray-100 cursor-pointer transition-colors ${idx === activeTemplateIndex ? 'bg-white border-l-4 border-l-tech-blue shadow-sm' : 'hover:bg-gray-100'}`}
+                                className={`p - 4 border - b border - gray - 100 cursor - pointer transition - colors ${idx === activeTemplateIndex ? 'bg-white border-l-4 border-l-tech-blue shadow-sm' : 'hover:bg-gray-100'} `}
                                 onClick={() => setActiveTemplateIndex(idx)}
                             >
-                                <div className={`font-medium mb-1 ${idx === activeTemplateIndex ? 'text-tech-blue' : 'text-gray-700'}`}>{t.name}</div>
+                                <div className={`font - medium mb - 1 ${idx === activeTemplateIndex ? 'text-tech-blue' : 'text-gray-700'} `}>{t.name}</div>
                                 <div className="text-xs text-gray-400 line-clamp-2">{t.desc}</div>
                                 <div className="mt-2">
                                     <Tag className="m-0 text-[10px]">{t.params.length} 参数</Tag>
@@ -418,33 +418,73 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
 };
 
 const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false }) => {
-    const [selectedPool, setSelectedPool] = useState<string>('default');
+    // Watch resourcePool directly
+    const selectedPoolId = Form.useWatch('resourcePool', form);
     const [isCommonConfigModalOpen, setIsCommonConfigModalOpen] = useState(false);
     const [isSaveConfigModalOpen, setIsSaveConfigModalOpen] = useState(false);
-    const poolInfo = resourcePools[selectedPool];
+    const [isResourcePoolModalOpen, setIsResourcePoolModalOpen] = useState(false);
+    const [isNodeListModalOpen, setIsNodeListModalOpen] = useState(false);
+
+    // Find pool from mockResources and map to flat structure for form logic
+    const foundPool = mockResourcePools.find(p => p.id === selectedPoolId) || mockResourcePools[0];
+
+    // Helper to get remaining resource
+    const getRem = (type: string) => {
+        const q = foundPool.quotas.find(q => q.type === type || (type === 'gpu' && (q.type.includes('.com/') || q.type.includes('GPU'))));
+        return q ? q.total - q.used : 0;
+    };
+    const getTotal = (type: string) => {
+        const q = foundPool.quotas.find(q => q.type === type || (type === 'gpu' && (q.type.includes('.com/') || q.type.includes('GPU'))));
+        return q ? q.total : 0;
+    };
+
+    const gpuQuota = foundPool.quotas.find(q => q.type.includes('.com/') || q.type.includes('GPU'));
+
+    // Get all accelerator options
+    const acceleratorOptions = foundPool.quotas
+        .filter(q => q.type.includes('.com/') || q.type.includes('GPU') || q.type.includes('Ascend'))
+        .map(q => ({ label: q.model || q.type, value: q.model || q.type, ...q }));
+
+    const poolInfo = {
+        label: foundPool.name,
+        desc: foundPool.description || '',
+        cpuTotal: getTotal('cpu'),
+        cpuFree: getRem('cpu'),
+        memTotal: getTotal('memory'),
+        memFree: getRem('memory'),
+        gpuType: gpuQuota ? gpuQuota.type : 'None',
+        gpuTotal: getTotal('gpu'),
+        gpuFree: getRem('gpu'),
+        accelerators: acceleratorOptions
+    };
 
     // Watch 'arch' for read-only display
     const arch = Form.useWatch('arch', form);
+
+    // Watch accelerator model
+    const acceleratorModel = Form.useWatch('acceleratorModel', form);
 
     // Watch params to auto-update command
     const params = Form.useWatch('params', form) as ParameterItem[] | undefined;
 
     // Reset resources when pool changes
     useEffect(() => {
+        const firstAccel = acceleratorOptions[0];
         form.setFieldsValue({
-            gpu: poolInfo.gpuTotal > 0 ? 1 : 0,
+            acceleratorModel: firstAccel ? (firstAccel.model || firstAccel.type) : undefined,
+            gpu: firstAccel ? 1 : 0,
         });
-    }, [selectedPool, form, poolInfo]);
+    }, [selectedPoolId, form, poolInfo.label]);
 
     // Auto-update command when params array changes
     useEffect(() => {
         if (Array.isArray(params)) {
             const paramFlags = params
                 .filter((p: ParameterItem) => p && p.key) // valid items only
-                .map((p: ParameterItem) => `--${p.key} ${p.value || ''}`)
+                .map((p: ParameterItem) => `--${p.key} ${p.value || ''} `)
                 .join(' ');
 
-            const cmd = `python train.py ${paramFlags}`;
+            const cmd = `python train.py ${paramFlags} `;
             form.setFieldsValue({ command: cmd });
         }
     }, [params, form]);
@@ -455,9 +495,6 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
 
     const handleLoadCommonConfig = (config: Partial<JobConfigValues>) => {
         form.setFieldsValue(config);
-        if (config.resourcePool) {
-            setSelectedPool(config.resourcePool);
-        }
     };
 
     return (
@@ -465,7 +502,7 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
             <Form form={form} layout="vertical"
                 initialValues={{
                     arch: 'amd64',
-                    resourcePool: 'default',
+                    resourcePool: 'pool-default', // Updated default ID
                     network: 'eth0',
                     cpu: 4,
                     memory: 8,
@@ -764,136 +801,176 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                         title={<><CloudServerOutlined className="mr-2 text-tech-purple" />资源配置</>}
                         className="shadow-sm"
                     >
-                        <Row gutter={24} className="mb-2">
-                            <Col span={12}>
-                                <Form.Item label="资源池选择" name="resourcePool">
-                                    <Select
-                                        onChange={setSelectedPool}
-                                        options={Object.entries(resourcePools).map(([key, val]) => ({ label: val.label, value: key }))}
+                        <Row gutter={24}>
+                            {/* Left Column: Resource Pool Card */}
+                            <Col xs={24} lg={9}>
+                                <div className="flex justify-between items-center mb-2">
+                                    <div className="text-gray-500 text-sm">资源池 (Resource Pool)</div>
+                                    <Button type="link" size="small" onClick={() => setIsResourcePoolModalOpen(true)}>选择资源池</Button>
+                                </div>
+                                <Form.Item name="resourcePool" noStyle>
+                                    <ResourcePoolSelector
+                                        open={isResourcePoolModalOpen}
+                                        onOpenChange={setIsResourcePoolModalOpen}
                                     />
                                 </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label="计算架构 (Architecture)">
-                                    <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200">
-                                        {arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
-                                    </div>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label="网卡接口" name="network">
-                                    <Select placeholder="选择网络接口">
-                                        <Option value="eth0">eth0 (Default)</Option>
-                                        <Option value="ib0">InfiniBand (ib0)</Option>
-                                    </Select>
-                                </Form.Item>
-                            </Col>
-                        </Row>
 
-                        <div className="bg-gray-50/80 rounded-lg p-5 mb-8 border border-gray-100">
-                            <div className="flex justify-between items-center mb-4">
-                                <Text strong className="text-gray-700 text-base">{poolInfo.desc}</Text>
-                                <Tag color="blue" className="px-2 py-1 text-sm">{poolInfo.gpuType}</Tag>
-                            </div>
-                            <Row gutter={[48, 24]}>
-                                <Col span={8}>
-                                    <Statistic title="CPU Free" value={poolInfo.cpuFree} suffix={"/ " + poolInfo.cpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                    <Progress percent={(poolInfo.cpuFree / poolInfo.cpuTotal) * 100} size="small" showInfo={false} strokeColor="#4caf50" trailColor="#e0e0e0" className="mt-2" />
-                                </Col>
-                                <Col span={8}>
-                                    <Statistic title="RAM Free (GiB)" value={poolInfo.memFree} suffix={"/ " + poolInfo.memTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                    <Progress percent={(poolInfo.memFree / poolInfo.memTotal) * 100} size="small" showInfo={false} strokeColor="#2f54eb" trailColor="#e0e0e0" className="mt-2" />
-                                </Col>
-                                <Col span={8}>
-                                    <Statistic title="GPU Free" value={poolInfo.gpuFree} suffix={"/ " + poolInfo.gpuTotal} valueStyle={{ fontSize: 20, fontWeight: 600 }} />
-                                    <Progress percent={(poolInfo.gpuFree / poolInfo.gpuTotal) * 100} size="small" showInfo={false} strokeColor="#722ed1" trailColor="#e0e0e0" className="mt-2" />
-                                </Col>
-                            </Row>
-                        </div>
-
-                        <Row gutter={24}>
-                            <Col span={6}>
-                                <Form.Item label="CPU 申请" name="cpu">
-                                    <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
-                                </Form.Item>
+                                {/* Node Eligibility Button */}
+                                <div className="mt-2">
+                                    <Button type="dashed" block onClick={() => setIsNodeListModalOpen(true)}>Available Nodes (可用节点)</Button>
+                                    <NodeEligibilityList
+                                        open={isNodeListModalOpen}
+                                        onClose={() => setIsNodeListModalOpen(false)}
+                                        nodes={mockNodes}
+                                        required={{
+                                            cpu: Form.useWatch('cpu', form) || 0,
+                                            memory: Form.useWatch('memory', form) || 0,
+                                            gpu: Form.useWatch('gpu', form) || 0,
+                                            acceleratorModel: Form.useWatch('acceleratorModel', form),
+                                        }}
+                                    />
+                                </div>
                             </Col>
-                            <Col span={6}>
-                                <Form.Item label="内存申请" name="memory">
-                                    <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label="GPU 申请" name="gpu">
-                                    <InputNumber min={0} max={poolInfo.gpuFree} disabled={poolInfo.gpuTotal === 0} addonAfter="Cards" className="w-full" />
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item
-                                    label={
-                                        <div className="flex items-center justify-between w-full gap-2">
-                                            <span>实例数量 (Pod)</span>
-                                            {(() => {
-                                                const cpu = Form.useWatch('cpu', form) || 0;
-                                                const mem = Form.useWatch('memory', form) || 0;
-                                                const gpu = Form.useWatch('gpu', form) || 0;
 
-                                                let maxReplicas = 999;
-                                                if (cpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.cpuFree / cpu));
-                                                if (mem > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.memFree / mem));
-                                                if (gpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.gpuFree / gpu));
-                                                // 修正：如果资源池无 GPU 且需求为 0，不限制 GPU
-                                                if (poolInfo.gpuType === 'None' && gpu === 0) {
-                                                    // no-op
-                                                } else if (gpu === 0 && poolInfo.gpuTotal > 0) {
-                                                    // 请求 0 GPU 在 GPU 节点，不按 GPU 限制
-                                                }
-
-                                                maxReplicas = Math.max(0, maxReplicas);
-
-                                                // 实时更新 max 值限制输入
-                                                // 注意：这里是在 render 中逻辑，最好是在 effect 中可以，但 InputNumber 的 max 可以直接用
-                                                return <span className="text-xs text- tech-blue bg-blue-50 px-1.5 py-0.5 rounded">Max: {maxReplicas}</span>;
-                                            })()}
+                            {/* Right Column: Configuration Inputs */}
+                            <Col xs={24} lg={15}>
+                                <div className="space-y-4">
+                                    {/* Architecture */}
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">计算架构</div>
+                                        <div className="flex-1">
+                                            <Form.Item name="arch" className="mb-0">
+                                                <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200">
+                                                    {arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
+                                                </div>
+                                            </Form.Item>
                                         </div>
-                                    }
-                                    name="replicas"
-                                    initialValue={1}
-                                >
-                                    {(() => {
-                                        // 内部重新计算一次 max 用于 InputNumber 的属性
-                                        // 由于 Scope 问题，这里重复一下简单逻辑或提取函数
-                                        const cpu = Form.useWatch('cpu', form) || 0;
-                                        const mem = Form.useWatch('memory', form) || 0;
-                                        const gpu = Form.useWatch('gpu', form) || 0;
-                                        let max = 100;
-                                        if (cpu > 0) max = Math.min(max, Math.floor(poolInfo.cpuFree / cpu));
-                                        if (mem > 0) max = Math.min(max, Math.floor(poolInfo.memFree / mem));
-                                        if (gpu > 0) max = Math.min(max, Math.floor(poolInfo.gpuFree / gpu));
+                                    </div>
 
-                                        return <InputNumber min={1} max={Math.max(1, max)} className="w-full" />;
-                                    })()}
-                                </Form.Item>
+                                    {/* CPU */}
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">CPU</div>
+                                        <div className="flex-1">
+                                            <Form.Item name="cpu" className="mb-0">
+                                                <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
+                                            </Form.Item>
+                                        </div>
+                                    </div>
+
+                                    {/* Memory */}
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">内存</div>
+                                        <div className="flex-1">
+                                            <Form.Item name="memory" className="mb-0">
+                                                <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
+                                            </Form.Item>
+                                        </div>
+                                    </div>
+
+                                    {/* Accelerator */}
+                                    {poolInfo.accelerators.length > 0 && (
+                                        <>
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡型号</div>
+                                                <div className="flex-1">
+                                                    <Form.Item name="acceleratorModel" rules={[{ required: true }]} className="mb-0">
+                                                        <Select
+                                                            options={poolInfo.accelerators.map(a => ({
+                                                                label: a.label,
+                                                                value: a.value
+                                                            }))}
+                                                            disabled={poolInfo.accelerators.length === 1}
+                                                        />
+                                                    </Form.Item>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡数量</div>
+                                                <div className="flex-1">
+                                                    <Form.Item name="gpu" className="mb-0">
+                                                        <InputNumber
+                                                            min={0}
+                                                            max={(() => {
+                                                                const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
+                                                                return selected ? (selected.total - selected.used) : 0;
+                                                            })()}
+                                                            addonAfter="Cards"
+                                                            className="w-full"
+                                                        />
+                                                    </Form.Item>
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
+
+                                    {/* Network */}
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">网卡接口</div>
+                                        <div className="flex-1">
+                                            <Form.Item name="network" className="mb-0">
+                                                <Select placeholder="选择网络接口">
+                                                    <Option value="eth0">eth0 (Default)</Option>
+                                                    <Option value="ib0">InfiniBand (ib0)</Option>
+                                                </Select>
+                                            </Form.Item>
+                                        </div>
+                                    </div>
+
+                                    {/* Replicas */}
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">
+                                            <div className="flex items-center justify-end gap-1">
+                                                实例数量
+                                                {(() => {
+                                                    const cpu = Form.useWatch('cpu', form) || 0;
+                                                    const mem = Form.useWatch('memory', form) || 0;
+                                                    const gpu = Form.useWatch('gpu', form) || 0;
+
+                                                    let maxReplicas = 999;
+                                                    if (cpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.cpuFree / cpu));
+                                                    if (mem > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.memFree / mem));
+
+                                                    // Check accelerator limit
+                                                    if (gpu > 0 && acceleratorModel) {
+                                                        const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
+                                                        if (selected) {
+                                                            const free = selected.total - selected.used;
+                                                            maxReplicas = Math.min(maxReplicas, Math.floor(free / gpu));
+                                                        }
+                                                    }
+
+                                                    maxReplicas = Math.max(0, maxReplicas);
+
+                                                    return <span className="text-xs text-tech-blue bg-blue-50 px-1 py-0.5 rounded">Max: {maxReplicas}</span>;
+                                                })()}
+                                            </div>
+                                        </div>
+                                        <div className="flex-1">
+                                            <Form.Item
+                                                name="replicas"
+                                                initialValue={1}
+                                                className="mb-0"
+                                            >
+                                                <InputNumber min={1} className="w-full" />
+                                            </Form.Item>
+                                        </div>
+                                    </div>
+                                </div>
                             </Col>
-                            {poolInfo.gpuTotal > 0 && (
-                                <Col span={24} className="flex justify-end items-center text-gray-400 mt-[-12px]">
-                                    <ThunderboltOutlined className="mr-2 text-yellow-500 text-lg" />
-                                    <span className="text-sm">加速卡型号: {poolInfo.gpuType}</span>
-                                </Col>
-                            )}
                         </Row>
                     </CardPro>
                 </div>
-            </Form>
+            </Form >
 
             {/* Common Config Modal */}
-            <CommonConfigModal
+            < CommonConfigModal
                 open={isCommonConfigModalOpen}
                 onClose={() => setIsCommonConfigModalOpen(false)}
                 onSelect={handleLoadCommonConfig}
             />
 
             {/* Save Config Modal */}
-            <SaveConfigModal
+            < SaveConfigModal
                 open={isSaveConfigModalOpen}
                 onClose={() => setIsSaveConfigModalOpen(false)}
                 config={form.getFieldsValue()}
