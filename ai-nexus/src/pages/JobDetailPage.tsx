@@ -19,6 +19,7 @@ import {
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
+import { mockResourcePools } from '../data/mockResources';
 
 // Mock data for job detail
 const mockJobData: Record<string, {
@@ -37,8 +38,16 @@ const mockJobData: Record<string, {
         dataset: string;
         method?: string;
         image: string;
-        resources: string;
+        resourcePoolId: string;
+        arch: string;
+        cpu: number;
+        memory: number;
+        gpu?: number;
+        acceleratorModel?: string;
+        network?: string;
+        replicas: number;
         params: { key: string; value: string }[];
+        env: { key: string; value: string }[];
     };
     logs: { time: string; level: 'info' | 'warning' | 'error'; message: string }[];
     outputs: { key: string; title: string; isLeaf?: boolean; children?: { key: string; title: string; isLeaf: boolean }[] }[];
@@ -60,7 +69,14 @@ const mockJobData: Record<string, {
             dataset: 'custom-sft-data',
             method: 'LoRA',
             image: 'pytorch:2.1.0-cuda12.1',
-            resources: 'GPU: 1x A100 80GB',
+            resourcePoolId: 'pool-gpu-prod',
+            arch: 'amd64',
+            cpu: 32,
+            memory: 128,
+            gpu: 4,
+            acceleratorModel: 'Tesla V100',
+            network: 'eth0',
+            replicas: 1,
             params: [
                 { key: 'batch_size', value: '512' },
                 { key: 'learning_rate', value: '7e-6' },
@@ -68,6 +84,10 @@ const mockJobData: Record<string, {
                 { key: 'lora_rank', value: '16' },
                 { key: 'lora_alpha', value: '32' },
             ],
+            env: [
+                { key: 'WANDB_API_KEY', value: '****************' },
+                { key: 'NCCL_DEBUG', value: 'INFO' },
+            ]
         },
         logs: [
             { time: '10:02:15', level: 'info', message: 'Job started, initializing environment...' },
@@ -198,6 +218,29 @@ const JobDetailPage: React.FC = () => {
                                 </div>
                             </div>
 
+                            {/* Environment Variables */}
+                            {job.config.env && job.config.env.length > 0 && (
+                                <div>
+                                    <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-green pl-3">环境变量</div>
+                                    <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+                                        <div className="flex bg-gray-50 border-b border-gray-200 px-6 py-2 text-xs font-medium text-gray-500">
+                                            <div className="w-1/3">变量名</div>
+                                            <div className="w-1/3">值</div>
+                                        </div>
+                                        <div className="divide-y divide-gray-100">
+                                            {job.config.env.map((e, idx) => (
+                                                <div key={idx} className="flex px-6 py-3 items-center hover:bg-gray-50/50 transition-colors">
+                                                    <div className="w-1/3 text-sm font-medium text-gray-700">{e.key}</div>
+                                                    <div className="w-1/3 font-mono text-sm text-gray-600 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 w-fit">
+                                                        {e.value}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Command */}
                             <div>
                                 <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">启动命令</div>
@@ -213,22 +256,80 @@ const JobDetailPage: React.FC = () => {
                         title={<><CloudServerOutlined className="mr-2 text-tech-green" />资源配置</>}
                         className="shadow-sm"
                     >
-                        <div className="bg-gray-50/50 rounded-lg p-4 border border-gray-100 mb-4">
+                        <div className="space-y-4">
+                            {/* Resource Pool */}
                             <div className="flex items-center gap-4">
-                                <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
-                                    <CloudServerOutlined className="text-2xl text-tech-blue" />
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">资源池</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {(() => {
+                                        const pool = mockResourcePools.find(p => p.id === job.config.resourcePoolId);
+                                        return pool ? <span>{pool.name} <span className="text-gray-400 text-xs">({pool.description})</span></span> : 'Unknown Pool';
+                                    })()}
                                 </div>
-                                <div>
-                                    <div className="text-lg font-bold text-gray-800">{job.config.resources.split(':')[1]?.trim() || "A100 Configuration"}</div>
-                                    <div className="text-sm text-gray-500">高性能计算节点 (High Performance Compute Node)</div>
+                            </div>
+
+                            {/* Architecture */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">计算架构</div>
+                                <div className="flex-1">
+                                    <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200 inline-block">
+                                        {job.config.arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* CPU */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">CPU</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {job.config.cpu} Cores
+                                </div>
+                            </div>
+
+                            {/* Memory */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">内存</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {job.config.memory} GiB
+                                </div>
+                            </div>
+
+                            {/* Accelerator */}
+                            {job.config.gpu && job.config.gpu > 0 && (
+                                <>
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡型号</div>
+                                        <div className="flex-1 font-mono text-gray-800">
+                                            {job.config.acceleratorModel || 'Default'}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">数量</div>
+                                        <div className="flex-1 font-mono text-gray-800">
+                                            {job.config.gpu} Cards
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Network */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">网卡接口</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {job.config.network || 'eth0'}
+                                </div>
+                            </div>
+
+                            {/* Replicas */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">实例数量</div>
+                                <div className="flex-1">
+                                    <span className="text-tech-blue bg-blue-50 px-2 py-1 rounded font-bold">
+                                        {job.config.replicas} Pods
+                                    </span>
                                 </div>
                             </div>
                         </div>
-                        <Descriptions column={3} bordered size="small">
-                            <Descriptions.Item label="资源池">高性能训练池</Descriptions.Item>
-                            <Descriptions.Item label="计算资源">{job.config.resources}</Descriptions.Item>
-                            <Descriptions.Item label="网络接口">eth0</Descriptions.Item>
-                        </Descriptions>
                     </CardPro>
                 </div>
             ),
