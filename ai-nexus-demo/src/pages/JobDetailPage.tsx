@@ -457,16 +457,16 @@ const JobDetailPage: React.FC = () => {
             key: 'instances',
             label: <span><BlockOutlined className="mr-1" />实例管理</span>,
             children: (
-                <Row gutter={24} className="min-h-[600px]">
-                    {/* Left: Instance List */}
-                    <Col xs={24} lg={6}>
-                        <div className="space-y-2">
+                <div className="flex flex-col gap-4 min-h-[600px]">
+                    {/* Top: Instance List (Horizontal) */}
+                    <div className="w-full overflow-x-auto pb-2">
+                        <div className="flex gap-4">
                             {job.instances.map(instance => (
                                 <div
                                     key={instance.name}
                                     onClick={() => setSelectedInstanceName(instance.name)}
                                     className={`
-                                        p-4 rounded-lg border cursor-pointer transition-all duration-200
+                                        min-w-[240px] p-4 rounded-lg border cursor-pointer transition-all duration-200
                                         ${selectedInstanceName === instance.name
                                             ? 'border-tech-blue bg-blue-50 shadow-sm'
                                             : 'border-gray-200 bg-white hover:border-blue-200 hover:bg-gray-50'
@@ -482,14 +482,17 @@ const JobDetailPage: React.FC = () => {
                                         </div>
                                         <Tag color={instance.role === 'Master' ? 'geekblue' : 'blue'} className="mr-0">{instance.role}</Tag>
                                     </div>
-                                    <div className="text-xs text-gray-400 mt-1 font-mono">{instance.ip}</div>
+                                    <div className="text-xs text-gray-400 mt-2 font-mono flex items-center gap-2">
+                                        <CloudServerOutlined />
+                                        {instance.ip}
+                                    </div>
                                 </div>
                             ))}
                         </div>
-                    </Col>
+                    </div>
 
-                    {/* Right: Detail Panel */}
-                    <Col xs={24} lg={18}>
+                    {/* Bottom: Detail Panel */}
+                    <div className="flex-1">
                         {selectedInstance ? (
                             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden h-full flex flex-col animate-fade-in">
                                 {/* Panel Header & Tabs */}
@@ -524,70 +527,71 @@ const JobDetailPage: React.FC = () => {
                                         <div className="space-y-6 animate-fade-in">
                                             {/* Top: Development Tools (Compact) */}
                                             <div>
-                                                <div className="text-sm font-medium text-gray-700 mb-3">开发工具 (Development Tools)</div>
-                                                <div className="grid grid-cols-4 gap-4">
+                                                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-blue pl-3">开发工具</div>
+                                                <div className="flex flex-wrap gap-4">
                                                     {/* Jupyter */}
-                                                    <div className="border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer h-full">
-                                                        <div className="w-24 h-24 bg-white rounded-lg flex items-center justify-center p-2 mb-2 transition-transform group-hover:scale-105">
+                                                    <div className="border border-gray-200 rounded-lg p-3 w-40 flex flex-col items-center justify-center gap-3 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer">
+                                                        <div className="w-12 h-12 bg-white rounded-md flex items-center justify-center p-1 transition-transform group-hover:scale-105">
                                                             <img src="/icons/jupyter.png" alt="Jupyter" className="w-full h-full object-contain" />
                                                         </div>
-                                                        <ButtonPro type="primary" className="w-24 bg-blue-500 hover:bg-blue-600 border-none shadow-sm h-9 text-base">
+                                                        <ButtonPro type="primary" size="small" className="w-full bg-blue-500 hover:bg-blue-600 border-none shadow-sm text-xs h-7">
                                                             打开
                                                         </ButtonPro>
                                                     </div>
 
                                                     {/* VSCode */}
-                                                    <div className="border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer h-full">
-                                                        <div className="w-24 h-24 bg-white rounded-lg flex items-center justify-center p-2 mb-2 transition-transform group-hover:scale-105">
+                                                    <div className="border border-gray-200 rounded-lg p-3 w-40 flex flex-col items-center justify-center gap-3 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer">
+                                                        <div className="w-12 h-12 bg-white rounded-md flex items-center justify-center p-1 transition-transform group-hover:scale-105">
                                                             <img src="/icons/vscode.png" alt="VSCode" className="w-full h-full object-contain" />
                                                         </div>
-                                                        <ButtonPro type="default" className="w-24 border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 h-9 text-base">
+                                                        <ButtonPro type="default" size="small" className="w-full border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 text-xs h-7">
                                                             启动
                                                         </ButtonPro>
                                                     </div>
 
                                                     {/* TensorBoard */}
-                                                    <div className="border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer h-full">
-                                                        <div className="w-24 h-24 bg-white rounded-lg flex items-center justify-center p-2 mb-2 transition-transform group-hover:scale-105">
+                                                    <div className="border border-gray-200 rounded-lg p-3 w-40 flex flex-col items-center justify-center gap-3 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer">
+                                                        <div className="w-12 h-12 bg-white rounded-md flex items-center justify-center p-1 transition-transform group-hover:scale-105">
                                                             <img src="/icons/monitor.png" alt="TensorBoard" className="w-full h-full object-contain" />
                                                         </div>
-                                                        <ButtonPro type="default" className="w-24 border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 h-9 text-base">
+                                                        <ButtonPro type="default" size="small" className="w-full border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 text-xs h-7">
                                                             启动
                                                         </ButtonPro>
                                                     </div>
 
                                                     {/* Debug Tool */}
-                                                    <div className="border border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer h-full">
-                                                        <div className="w-24 h-24 bg-gray-50 rounded-lg flex items-center justify-center border border-gray-100 mb-2 transition-transform group-hover:scale-105">
-                                                            <BugOutlined className="text-5xl text-gray-500" />
+                                                    <div className="border border-gray-200 rounded-lg p-3 w-40 flex flex-col items-center justify-center gap-3 hover:border-blue-400 hover:shadow-md transition-all bg-white group cursor-pointer">
+                                                        <div className="w-12 h-12 bg-gray-50 rounded-md flex items-center justify-center border border-gray-100 transition-transform group-hover:scale-105">
+                                                            <BugOutlined className="text-2xl text-gray-500" />
                                                         </div>
-                                                        <ButtonPro type="default" className="w-24 border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 h-9 text-base">
+                                                        <ButtonPro type="default" size="small" className="w-full border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 text-xs h-7">
                                                             调试
                                                         </ButtonPro>
                                                     </div>
                                                 </div>
                                             </div>
 
-                                            {/* Bottom Section: SSH & Ports (Compact) */}
-                                            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-                                                <div className="grid grid-cols-2 divide-x divide-gray-100">
-                                                    {/* SSH Info */}
-                                                    <div className="p-4">
+                                            {/* Bottom Section: Connection Info */}
+                                            <div>
+                                                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-green pl-3">连接端口</div>
+                                                <div className="flex gap-6 items-start">
+                                                    {/* SSH Info - Fixed width card to prevent "too wide" look */}
+                                                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 w-[400px]">
                                                         <div className="text-xs font-medium text-gray-500 mb-3 flex items-center justify-between uppercase tracking-wider">
-                                                            SSH Connection
+                                                            SSH连接
                                                             <QuestionCircleOutlined className="text-gray-300 cursor-help" />
                                                         </div>
                                                         <div className="space-y-3">
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="text-xs text-gray-400 w-16">Command</span>
-                                                                <div className="flex-1 flex items-center gap-2 bg-gray-50 px-2 py-1.5 rounded border border-gray-100">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-xs text-gray-400 w-16 shrink-0">Command</span>
+                                                                <div className="flex-1 flex items-center gap-2 bg-gray-50 px-2 py-1.5 rounded border border-gray-100 overflow-hidden">
                                                                     <code className="text-xs text-gray-700 font-mono truncate select-all">ssh root@{selectedInstance.ip} -p 22</code>
                                                                     <CopyOutlined className="text-gray-400 hover:text-blue-500 cursor-pointer text-xs ml-auto" />
                                                                 </div>
                                                             </div>
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="text-xs text-gray-400 w-16">Password</span>
-                                                                <div className="flex-1 flex items-center gap-2 bg-gray-50 px-2 py-1.5 rounded border border-gray-100">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-xs text-gray-400 w-16 shrink-0">Password</span>
+                                                                <div className="flex-1 flex items-center gap-2 bg-gray-50 px-2 py-1.5 rounded border border-gray-100 overflow-hidden">
                                                                     <span className="text-xs text-gray-700 font-mono">●●●●●●●●</span>
                                                                     <CopyOutlined className="text-gray-400 hover:text-blue-500 cursor-pointer text-xs ml-auto" />
                                                                 </div>
@@ -595,13 +599,13 @@ const JobDetailPage: React.FC = () => {
                                                         </div>
                                                     </div>
 
-                                                    {/* Interactive Ports */}
-                                                    <div className="p-4 flex flex-col">
+                                                    {/* Interactive Ports - Allow growth or fixed width */}
+                                                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 w-[400px]">
                                                         <div className="text-xs font-medium text-gray-500 mb-3 flex items-center justify-between uppercase tracking-wider">
-                                                            Interactive Ports
+                                                            交互端口
                                                             <ButtonPro type="text" size="small" icon={<PlusOutlined />} className="text-blue-500 hover:bg-blue-50 h-5 text-xs">Add</ButtonPro>
                                                         </div>
-                                                        <div className="flex-1 bg-gray-50 rounded border border-dashed border-gray-200 flex flex-col items-center justify-center p-2">
+                                                        <div className="bg-gray-50 rounded border border-dashed border-gray-200 flex flex-col items-center justify-center p-2 min-h-[88px]">
                                                             {(!selectedInstance.ports || selectedInstance.ports.length === 0) ? (
                                                                 <span className="text-xs text-gray-400">No active ports</span>
                                                             ) : (
@@ -645,11 +649,11 @@ const JobDetailPage: React.FC = () => {
                             </div>
                         ) : (
                             <div className="h-full flex items-center justify-center text-gray-400 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                                <Empty description="请从左侧选择一个实例查看详情" />
+                                <Empty description="请从上方选择一个实例查看详情" />
                             </div>
                         )}
-                    </Col>
-                </Row>
+                    </div>
+                </div>
             )
         },
         {
