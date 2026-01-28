@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio } from 'antd';
+import React, { useState, useMemo } from 'react';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select } from 'antd'; // Added Select
+import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import {
     SettingOutlined,
@@ -20,6 +21,7 @@ import {
     PlusOutlined,
 
     BugOutlined,
+    DashboardOutlined, // Added Dashboard icon
 } from '@ant-design/icons';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
@@ -233,7 +235,168 @@ const mockJobData: Record<string, {
     }
 };
 
+
+const MonitoringPanel = ({ instance }: { instance: any }) => {
+    // Generate mock data for the charts
+    const data = useMemo(() => {
+        const now = Date.now();
+        return Array.from({ length: 20 }, (_, i) => {
+            const time = new Date(now - (20 - i) * 60000);
+            return {
+                time: `${time.getHours()}:${time.getMinutes().toString().padStart(2, '0')}`,
+                cpu: Math.floor(Math.random() * 30) + 20, // 20-50%
+                memory: Math.floor(Math.random() * 20) + 40, // 40-60%
+                gpu: Math.floor(Math.random() * 40) + 50, // 50-90%
+                networkIn: Math.floor(Math.random() * 500), // 0-500 KB/s
+                networkOut: Math.floor(Math.random() * 300), // 0-300 KB/s
+            };
+        });
+    }, [instance]);
+
+    const CustomTooltip = ({ active, payload, label }: any) => {
+        if (active && payload && payload.length) {
+            return (
+                <div className="bg-white/90 p-2 border border-gray-200 rounded shadow-sm text-xs">
+                    <p className="font-bold text-gray-700 mb-1">{label}</p>
+                    {payload.map((entry: any, index: number) => (
+                        <p key={index} style={{ color: entry.color }}>
+                            {entry.name}: {entry.value}
+                            {entry.name.includes('CPU') || entry.name.includes('GPU') || entry.name.includes('Memory') ? '%' : ' KB/s'}
+                        </p>
+                    ))}
+                </div>
+            );
+        }
+        return null;
+    };
+
+    return (
+        <div className="h-full overflow-y-auto pr-2 animate-fade-in">
+            <div className="flex justify-between items-center mb-4">
+                <div className="text-sm font-medium text-gray-700">实时监控 (Instance Metrics)</div>
+                <Space>
+                    <Select defaultValue="1h" size="small" style={{ width: 100 }} options={[
+                        { value: '1h', label: 'Last 1 Hour' },
+                        { value: '3h', label: 'Last 3 Hours' },
+                        { value: '24h', label: 'Last 24 Hours' },
+                    ]} />
+                    <ButtonPro size="small" type="text" icon={<ReloadOutlined />}>刷新</ButtonPro>
+                </Space>
+            </div>
+
+            <Row gutter={[16, 16]}>
+                {/* CPU Usage */}
+                <Col span={12}>
+                    <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-gray-600 uppercase">CPU Usage</span>
+                            <span className="text-tech-blue font-mono font-bold">{data[data.length - 1].cpu}%</span>
+                        </div>
+                        <div className="h-40">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={data}>
+                                    <defs>
+                                        <linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} unit="%" />
+                                    <Tooltip content={<CustomTooltip />} />
+                                    <Area type="monotone" dataKey="cpu" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorCpu)" name="CPU Usage" />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </Col>
+
+                {/* Memory Usage */}
+                <Col span={12}>
+                    <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-gray-600 uppercase">Memory Usage</span>
+                            <span className="text-yellow-500 font-mono font-bold">{data[data.length - 1].memory}%</span>
+                        </div>
+                        <div className="h-40">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={data}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} unit="%" />
+                                    <Tooltip content={<CustomTooltip />} />
+                                    <Line type="monotone" dataKey="memory" stroke="#eab308" strokeWidth={2} dot={false} name="Memory" />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </Col>
+
+                {/* GPU Usage */}
+                <Col span={12}>
+                    <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-gray-600 uppercase">GPU Util</span>
+                            <div className="flex items-center gap-2">
+                                <Tag className="mr-0 font-mono text-[10px]" color="purple">Tesla V100</Tag>
+                                <span className="text-purple-600 font-mono font-bold">{data[data.length - 1].gpu}%</span>
+                            </div>
+                        </div>
+                        <div className="h-40">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={data}>
+                                    <defs>
+                                        <linearGradient id="colorGpu" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#9333ea" stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor="#9333ea" stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} unit="%" />
+                                    <Tooltip content={<CustomTooltip />} />
+                                    <Area type="monotone" dataKey="gpu" stroke="#9333ea" strokeWidth={2} fillOpacity={1} fill="url(#colorGpu)" name="GPU Util" />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </Col>
+
+                {/* Network I/O */}
+                <Col span={12}>
+                    <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-gray-600 uppercase">Network I/O</span>
+                            <div className="flex items-center gap-2 text-[10px] font-mono">
+                                <span className="text-green-600">↓ {data[data.length - 1].networkIn} KB/s</span>
+                                <span className="text-blue-500">↑ {data[data.length - 1].networkOut} KB/s</span>
+                            </div>
+                        </div>
+                        <div className="h-40">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={data}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <Tooltip content={<CustomTooltip />} />
+                                    <Legend iconType="circle" wrapperStyle={{ fontSize: '10px' }} />
+                                    <Line type="monotone" dataKey="networkIn" stroke="#16a34a" strokeWidth={1.5} dot={false} name="Net In" />
+                                    <Line type="monotone" dataKey="networkOut" stroke="#3b82f6" strokeWidth={1.5} dot={false} name="Net Out" />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </Col>
+            </Row>
+        </div>
+    );
+};
+
+
+
 const JobDetailPage: React.FC = () => {
+
     const { id } = useParams<{ id: string }>();
     const location = useLocation();
 
@@ -348,6 +511,9 @@ const JobDetailPage: React.FC = () => {
                                             </Radio.Button>
                                             <Radio.Button value="logs">
                                                 <Space><FileTextOutlined />实时日志</Space>
+                                            </Radio.Button>
+                                            <Radio.Button value="monitoring">
+                                                <Space><DashboardOutlined />监控指标</Space>
                                             </Radio.Button>
                                         </Radio.Group>
                                     </div>
@@ -470,6 +636,10 @@ const JobDetailPage: React.FC = () => {
                                                 <div className="animate-pulse mt-2 text-tech-blue font-bold">_</div>
                                             </div>
                                         </div>
+                                    )}
+
+                                    {detailView === 'monitoring' && (
+                                        <MonitoringPanel instance={selectedInstance} />
                                     )}
                                 </div>
                             </div>
@@ -678,7 +848,7 @@ const JobDetailPage: React.FC = () => {
             label: <span><LineChartOutlined className="mr-1" />指标数据 (Aim)</span>,
             children: (
                 <div className="h-[700px] bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col shadow-sm animate-fade-in">
-                    {/* Aim Header Mock */}
+                    {/* Aim Header Mock - Keep for flavor */}
                     <div className="bg-[#1c2833] text-white px-4 py-3 flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-3">
                             <span className="font-bold text-lg tracking-tight">Aim</span>
@@ -686,27 +856,23 @@ const JobDetailPage: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-4 text-sm text-gray-300">
                             <Space>
-                                <span className="cursor-pointer hover:text-white transition-colors">Runs</span>
-                                <span className="cursor-pointer hover:text-white transition-colors">Metrics</span>
+                                <span className="cursor-pointer text-white font-medium border-b-2 border-blue-500 pb-3 -mb-3">Metrics</span>
                                 <span className="cursor-pointer hover:text-white transition-colors">Params</span>
+                                <span className="cursor-pointer hover:text-white transition-colors">Images</span>
                                 <div className="w-px h-4 bg-gray-600 mx-2"></div>
                                 <ButtonPro type="primary" size="small" className="bg-blue-600 border-none text-xs">Refresh Data</ButtonPro>
-                                <ButtonPro size="small" ghost className="text-xs border-gray-500 text-gray-300">Full Screen</ButtonPro>
                             </Space>
                         </div>
                     </div>
 
-                    {/* Aim UI Embed (Using demo URL for visual verification, in prod this would be local instance) */}
-                    <div className="flex-1 bg-gray-50 relative">
+                    {/* Aim UI Embed */}
+                    <div className="flex-1 bg-gray-50 relative overflow-hidden">
                         <iframe
-                            src="https://play.aimstack.io/explorers/metrics?chart.focused.metric=loss&chart.focused.run_hash=5e5d32"
+                            src="http://192.168.110.30:43800/metrics?grouping=O-JTdCJTIyY29sb3IlMjI6JTVCJTVELCUyMnN0cm9rZSUyMjolNUIlNUQsJTIyY2hhcnQlMjI6JTVCJTIybmFtZSUyMiU1RCwlMjJyZXZlcnNlTW9kZSUyMjolN0IlMjJjb2xvciUyMjpmYWxzZSwlMjJzdHJva2UlMjI6ZmFsc2UsJTIyY2hhcnQlMjI6ZmFsc2UlN0QsJTIyaXNBcHBsaWVkJTIyOiU3QiUyMmNvbG9yJTIyOnRydWUsJTIyc3Ryb2tlJTIyOnRydWUsJTIyY2hhcnQlMjI6dHJ1ZSU3RCwlMjJwZXJzaXN0ZW5jZSUyMjolN0IlMjJjb2xvciUyMjpmYWxzZSwlMjJzdHJva2UlMjI6ZmFsc2UlN0QsJTIyc2VlZCUyMjolN0IlMjJjb2xvciUyMjoxMCwlMjJzdHJva2UlMjI6MTAlN0QsJTIycGFsZXR0ZUluZGV4JTIyOjAlN0Q&chart=O-JTdCJTIyaGlnaGxpZ2h0TW9kZSUyMjoyLCUyMmlnbm9yZU91dGxpZXJzJTIyOnRydWUsJTIyem9vbSUyMjolN0IlMjJhY3RpdmUlMjI6ZmFsc2UsJTIybW9kZSUyMjoxLCUyMmhpc3RvcnklMjI6JTVCJTVEJTdELCUyMmF4ZXNTY2FsZVR5cGUlMjI6JTdCJTIyeEF4aXMlMjI6JTIybGluZWFyJTIyLCUyMnlBeGlzJTIyOiUyMmxpbmVhciUyMiU3RCwlMjJheGVzU2NhbGVSYW5nZSUyMjolN0IlMjJ5QXhpcyUyMjolN0IlN0QsJTIyeEF4aXMlMjI6JTdCJTdEJTdELCUyMnNtb290aGluZyUyMjolN0IlMjJhbGdvcml0aG0lMjI6JTIyRVhQT05FTlRJQUxfTU9WSU5HX0FWRVJBR0UlMjIsJTIyZmFjdG9yJTIyOjAuNiwlMjJjdXJ2ZUludGVycG9sYXRpb24lMjI6JTIyY3VydmVMaW5lYXIlMjIsJTIyaXNBcHBsaWVkJTIyOmZhbHNlJTdELCUyMmFsaWdubWVudENvbmZpZyUyMjolN0IlMjJtZXRyaWMlMjI6JTIyJTIyLCUyMnR5cGUlMjI6JTIyc3RlcCUyMiU3RCwlMjJkZW5zaXR5VHlwZSUyMjo1MDAsJTIyYWdncmVnYXRpb25Db25maWclMjI6JTdCJTIybWV0aG9kcyUyMjolN0IlMjJhcmVhJTIyOjEsJTIybGluZSUyMjowJTdELCUyMmlzQXBwbGllZCUyMjpmYWxzZSwlMjJpc0VuYWJsZWQlMjI6dHJ1ZSU3RCwlMjJ0b29sdGlwJTIyOiU3QiUyMmFwcGVhcmFuY2UlMjI6JTIyYXV0byUyMiwlMjJkaXNwbGF5JTIyOnRydWUsJTIyc2VsZWN0ZWRGaWVsZHMlMjI6JTVCJTVEJTdELCUyMmxlZ2VuZHMlMjI6JTdCJTIyZGlzcGxheSUyMjp0cnVlLCUyMm1vZGUlMjI6JTIycGlubmVkJTIyJTdELCUyMmZvY3VzZWRTdGF0ZSUyMjolN0IlMjJhY3RpdmUlMjI6ZmFsc2UsJTIya2V5JTIyOiUyMk8tSlRkQ0pUSXljblZ1U0dGemFDVXlNam9sTWpJeE1tSTBaREV5WVdVMFpHUTBNakEzT1RCaE1HWTVOVFFsTWpJc0pUSXliV1YwY21salRtRnRaU1V5TWpvbE1qSmZYM041YzNSbGJWOWZjRjl0WlcxdmNubGZjR1Z5WTJWdWRDVXlNaXdsTWpKMGNtRmpaVU52Ym5SbGVIUWxNakk2SlRkQ0pUZEVKVGRFJTIyLCUyMnhWYWx1ZSUyMjowLCUyMnlWYWx1ZSUyMjowLjI5NTUxLCUyMmNoYXJ0SW5kZXglMjI6MCwlMjJ2aXNJZCUyMjolMjIwJTIyJTdEJTdE&select=O-JTdCJTIyb3B0aW9ucyUyMjolNUIlN0IlMjJsYWJlbCUyMjolMjJsb3NzJTIyLCUyMmdyb3VwJTIyOiUyMmxvc3MlMjIsJTIydHlwZSUyMjolMjJtZXRyaWNzJTIyLCUyMmNvbG9yJTIyOiUyMiMzRTcyRTclMjIsJTIya2V5JTIyOiUyMk8tSlRkQ0pUSXliV1YwY21salRtRnRaU1V5TWpvbE1qSnNiM056SlRJeUxDVXlNbU52Ym5SbGVIUk9ZVzFsSlRJeU9pVXlNaVV5TWlVM1JBJTIyLCUyMnZhbHVlJTIyOiU3QiUyMm9wdGlvbl9uYW1lJTIyOiUyMmxvc3MlMjIsJTIyY29udGV4dCUyMjpudWxsJTdEJTdEJTVELCUyMnF1ZXJ5JTIyOiUyMiUyMiwlMjJhZHZhbmNlZE1vZGUlMjI6ZmFsc2UsJTIyYWR2YW5jZWRRdWVyeSUyMjolMjIlMjIlN0Q"
                             className="w-full h-full border-none"
                             title="Aim UI"
                             sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
                         />
-
-                        {/* Overlay to simulate local integration context if needed, or just let the iframe show */}
-                        {/* In a real app, this URL would be dynamic based on job.id, e.g. `http://aim-server:43800/runs/${job.id}` */}
                     </div>
                 </div>
             ),
