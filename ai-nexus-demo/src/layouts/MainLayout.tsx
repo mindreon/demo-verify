@@ -81,7 +81,7 @@ const MainLayout: React.FC = () => {
             </Sider>
 
             {/* Main Content Area */}
-            <Layout className={clsx("transition-all duration-300 bg-transparent flex flex-col", collapsed ? "ml-[80px]" : "ml-[260px]")}>
+            <Layout className={clsx("transition-all duration-300 bg-transparent flex flex-col overflow-x-hidden", collapsed ? "ml-[80px] max-w-[calc(100vw-80px)]" : "ml-[260px] max-w-[calc(100vw-260px)]")}>
                 {/* Transparent Header */}
                 <div className="h-16 sticky top-0 z-40 px-6 flex items-center justify-between bg-white/50 backdrop-blur-sm border-b border-gray-100/30">
                     <div className="text-lg cursor-pointer hover:text-tech-blue transition-colors" onClick={() => setCollapsed(!collapsed)}>

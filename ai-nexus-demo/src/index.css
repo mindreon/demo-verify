@@ -17,12 +17,17 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+html {
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
   background: linear-gradient(135deg, #f0f2f5 0%, #e6f7ff 100%);
   color: #1f1f1f;
+  overflow-x: hidden;
 }
 
 /* Ant Design Override if needed */

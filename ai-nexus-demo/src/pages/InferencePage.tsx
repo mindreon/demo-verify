@@ -1,108 +1,245 @@
-import React from 'react';
-import { Space, Badge, Dropdown } from 'antd';
-import { PlusOutlined, ReloadOutlined, RocketOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
+import React, { useState } from 'react';
+import { Space, Badge, Dropdown, Popover, Tag, Table } from 'antd';
+import { PlusOutlined, ReloadOutlined, RocketOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined, DownOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
+import { mockInferenceServices } from '../data/mockInference';
+import type { InferenceService, InferenceVersion, InferencePod } from '../types/inferenceTypes';
 
-// Mock Data for Inference Services
-const data = [
-    {
-        key: '1',
-        name: 'Llama2-Chat-Prod',
-        group: 'AIGC-Prod',
-        status: 'Healthy',
-        replicas: 4,
-        replicaDetail: ['Healthy', 'Healthy', 'Healthy', 'Healthy'],
-        image: 'llama2-chat:v1.2.0',
-        resources: 'GPU: 4x A100',
-        user: 'admin',
-        createdAt: '2023-10-15 08:00:00',
-        url: 'http://inference.ai-nexus.com/v1/chat/completions'
-    },
-    {
-        key: '2',
-        name: 'Stable-Diffusion-XL',
-        group: 'Experimental',
-        status: 'Mixed',
-        replicas: 3,
-        replicaDetail: ['Healthy', 'Scaling', 'Error'],
-        image: 'sd-xl:v0.9.5',
-        resources: 'GPU: 2x A100',
-        user: 'researcher_2',
-        createdAt: '2023-10-18 11:20:00',
-        url: 'http://inference.ai-nexus.com/v1/images/generations'
-    },
-];
-
-const InferencePage: React.FC = () => {
-    const navigate = useNavigate();
-
-    const renderStatus = (status: string, replicas: number, detail?: string[]) => {
-        const getStatusColor = (s: string) => {
-            if (s === 'Healthy' || s === 'Running') return 'success';
-            if (s === 'Scaling') return 'processing';
-            if (s === 'Stopped') return 'default';
-            if (s === 'Pending') return 'warning';
-            if (s === 'Error' || s === 'Failed') return 'error';
-            return 'default';
-        };
-
-        const dots = [];
-        const limit = Math.min(replicas || 1, 5);
-        for (let i = 0; i < limit; i++) {
-            const specificStatus = detail && detail[i] ? detail[i] : status;
-            const color = getStatusColor(specificStatus);
-            dots.push(<Badge key={i} status={color as any} />);
-        }
-
-        return (
-            <Space size={2}>
-                {dots}
-                <span className="ml-1">{status}</span>
-            </Space>
-        );
-    };
-
-    const columns = [
-        { title: '服务名称', dataIndex: 'name', key: 'name', render: (t: string) => <a href="#" className="font-medium text-tech-blue hover:underline">{t}</a> },
+// 版本Pod下拉内容组件
+const VersionPodPopover: React.FC<{ version: InferenceVersion; onStartStop: (action: 'start' | 'stop') => void }> = ({ version, onStartStop }) => {
+    const podColumns = [
         {
-            title: '服务分组',
-            dataIndex: 'group',
-            key: 'group',
-            render: (text: string) => <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded text-xs">{text}</span>
+            title: 'Pod名称',
+            dataIndex: 'name',
+            key: 'name',
+            render: (name: string) => <span className="font-mono text-xs">{name}</span>,
         },
         {
             title: '状态',
             dataIndex: 'status',
             key: 'status',
-            render: (s: string, record: any) => renderStatus(s, record.replicas, record.replicaDetail)
+            render: (status: string) => {
+                const colorMap: Record<string, string> = {
+                    Running: 'success',
+                    Pending: 'warning',
+                    Error: 'error',
+                    Terminating: 'default',
+                };
+                return <Badge status={colorMap[status] as any} text={status} />;
+            },
         },
-        { title: '实例数', dataIndex: 'replicas', key: 'replicas', render: (t: number) => `${t}` },
-        { title: '镜像', dataIndex: 'image', key: 'image' },
-        { title: '资源', dataIndex: 'resources', key: 'resources' },
-        { title: '创建者', dataIndex: 'user', key: 'user' },
-        { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
+        {
+            title: 'IP',
+            dataIndex: 'ip',
+            key: 'ip',
+            render: (ip: string) => <span className="font-mono text-xs text-gray-500">{ip}</span>,
+        },
+    ];
+
+    const isRunning = version.status === 'Running';
+
+    return (
+        <div className="w-[400px]">
+            <div className="flex justify-between items-center mb-3 pb-2 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                    <span className="font-medium text-gray-800">{version.name}</span>
+                    <Tag color={version.type === 'main' ? 'blue' : version.type === 'canary' ? 'orange' : 'purple'}>
+                        {version.type === 'main' ? '主版本' : version.type === 'canary' ? '灰度' : 'AB测试'}
+                    </Tag>
+                    <Badge status={isRunning ? 'success' : 'default'} text={version.status} />
+                </div>
+                <div className="text-xs text-gray-400">流量: {version.trafficWeight}%</div>
+            </div>
+
+            <Table
+                dataSource={version.pods}
+                columns={podColumns}
+                rowKey="name"
+                size="small"
+                pagination={false}
+                className="mb-3"
+            />
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <ButtonPro
+                    size="small"
+                    icon={<PlayCircleOutlined />}
+                    disabled={isRunning}
+                    onClick={() => onStartStop('start')}
+                >
+                    启动
+                </ButtonPro>
+                <ButtonPro
+                    size="small"
+                    icon={<PauseCircleOutlined />}
+                    disabled={!isRunning}
+                    onClick={() => onStartStop('stop')}
+                >
+                    停止
+                </ButtonPro>
+            </div>
+        </div>
+    );
+};
+
+// 版本标签组件
+const VersionBadge: React.FC<{
+    version: InferenceVersion;
+    onStartStop: (action: 'start' | 'stop') => void;
+}> = ({ version, onStartStop }) => {
+    const typeColorMap: Record<string, string> = {
+        main: 'bg-blue-50 text-blue-600 border-blue-200',
+        canary: 'bg-orange-50 text-orange-600 border-orange-200',
+        ab: 'bg-purple-50 text-purple-600 border-purple-200',
+        custom: 'bg-gray-50 text-gray-600 border-gray-200',
+    };
+
+    const typeLabel: Record<string, string> = {
+        main: '主版本',
+        canary: '灰度',
+        ab: 'AB测试',
+        custom: version.name,
+    };
+
+    return (
+        <Popover
+            content={<VersionPodPopover version={version} onStartStop={onStartStop} />}
+            trigger="click"
+            placement="bottomLeft"
+        >
+            <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs cursor-pointer hover:shadow-sm transition-shadow ${typeColorMap[version.type]}`}
+            >
+                <span>{typeLabel[version.type]}</span>
+                <span className="font-mono font-medium">({version.pods.length})</span>
+                <DownOutlined className="text-[10px] opacity-50" />
+            </span>
+        </Popover>
+    );
+};
+
+const InferencePage: React.FC = () => {
+    const navigate = useNavigate();
+    const [services] = useState<InferenceService[]>(mockInferenceServices);
+
+    const handleVersionAction = (serviceId: string, versionId: string, action: 'start' | 'stop') => {
+        console.log(`Service ${serviceId}, Version ${versionId}: ${action}`);
+        // TODO: 实际API调用
+    };
+
+    const renderStatus = (status: string, record: InferenceService) => {
+        const getStatusColor = (s: string) => {
+            if (s === 'Healthy') return 'success';
+            if (s === 'Mixed') return 'processing';
+            if (s === 'Stopped') return 'default';
+            if (s === 'Error') return 'error';
+            return 'default';
+        };
+
+        // 计算总实例数
+        const totalPods = record.versions.reduce((sum, v) => sum + v.pods.length, 0);
+        const runningPods = record.versions.reduce(
+            (sum, v) => sum + v.pods.filter(p => p.status === 'Running').length,
+            0
+        );
+
+        return (
+            <Space size={4}>
+                <Badge status={getStatusColor(status) as any} />
+                <span>{status}</span>
+                <span className="text-gray-400 text-xs">({runningPods}/{totalPods})</span>
+            </Space>
+        );
+    };
+
+    const columns = [
+        {
+            title: '服务名称',
+            dataIndex: 'name',
+            key: 'name',
+            render: (name: string, record: InferenceService) => (
+                <a
+                    onClick={() => navigate(`/inference/${record.id}`)}
+                    className="font-medium text-tech-blue hover:underline cursor-pointer"
+                >
+                    {name}
+                </a>
+            ),
+        },
+        {
+            title: '服务分组',
+            dataIndex: 'group',
+            key: 'group',
+            render: (text: string) => (
+                <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded text-xs">{text}</span>
+            ),
+        },
+        {
+            title: '状态',
+            dataIndex: 'status',
+            key: 'status',
+            render: (status: string, record: InferenceService) => renderStatus(status, record),
+        },
+        {
+            title: '版本',
+            key: 'versions',
+            width: 280,
+            render: (_: unknown, record: InferenceService) => (
+                <Space size={4} wrap>
+                    {record.versions.map(version => (
+                        <VersionBadge
+                            key={version.id}
+                            version={version}
+                            onStartStop={(action) => handleVersionAction(record.id, version.id, action)}
+                        />
+                    ))}
+                </Space>
+            ),
+        },
+        {
+            title: 'API端点',
+            dataIndex: 'apiEndpoint',
+            key: 'apiEndpoint',
+            ellipsis: true,
+            render: (url: string) => (
+                <span className="font-mono text-xs text-gray-500">{url}</span>
+            ),
+        },
+        {
+            title: '创建者',
+            dataIndex: 'user',
+            key: 'user',
+        },
+        {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+        },
         {
             title: '操作',
             key: 'action',
-            render: (_: unknown, record: any) => {
-                const isRunning = record.status === 'Healthy' || record.status === 'Running' || record.status === 'Scaling' || record.status === 'Mixed' || record.status === 'Pending';
+            width: 200,
+            render: (_: unknown, record: InferenceService) => {
+                const hasRunningVersion = record.versions.some(v => v.status === 'Running');
 
                 const items = [
+                    {
+                        key: 'playground',
+                        label: '推理测试',
+                        icon: <RocketOutlined />,
+                        onClick: () => navigate(`/inference/${record.id}/playground`),
+                    },
                     {
                         key: 'delete',
                         label: '删除',
                         icon: <DeleteOutlined />,
                         danger: true,
-                        disabled: isRunning,
+                        disabled: hasRunningVersion,
                     },
-                    {
-                        key: 'more',
-                        label: '更多',
-                    }
                 ];
 
                 return (
@@ -110,28 +247,19 @@ const InferencePage: React.FC = () => {
                         <ButtonPro
                             type="link"
                             size="small"
-                            icon={<PlayCircleOutlined />}
-                            className="p-0 text-tech-blue"
-                            disabled={record.status === 'Healthy' || record.status === 'Running'}
+                            icon={<RocketOutlined />}
+                            className="p-0 text-tech-purple"
+                            onClick={() => navigate(`/inference/${record.id}/playground`)}
                         >
-                            启动
-                        </ButtonPro>
-                        <ButtonPro
-                            type="link"
-                            size="small"
-                            icon={<PauseCircleOutlined />}
-                            className="p-0 text-gray-500"
-                            disabled={record.status === 'Stopped'}
-                        >
-                            停止
+                            推理
                         </ButtonPro>
                         <Dropdown menu={{ items }} trigger={['click']}>
                             <ButtonPro type="text" size="small" icon={<SettingOutlined />} className="p-0 text-gray-500" />
                         </Dropdown>
                     </Space>
                 );
-            }
-        }
+            },
+        },
     ];
 
     return (
@@ -155,7 +283,7 @@ const InferencePage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={data} columns={columns} pagination={{ pageSize: 10 }} storageKey="inference" />
+                <TablePro dataSource={services} columns={columns} pagination={{ pageSize: 10 }} storageKey="inference" />
             </CardPro>
         </PageContainer>
     );
