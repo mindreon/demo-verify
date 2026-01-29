@@ -914,20 +914,226 @@ const MonitoringPanel: React.FC<{ service: InferenceService }> = ({ service }) =
 const ApiConfigPanel: React.FC<{ service: InferenceService }> = ({ service }) => {
     const [containerPort, setContainerPort] = useState(8080);
     const [serviceProtocol, setServiceProtocol] = useState('HTTP');
+    const [inferenceType, setInferenceType] = useState<string>('llm');
+
+    // 根据推理类型生成对应的API端点和示例
+    const getApiEndpointByType = (type: string) => {
+        const baseUrl = 'http://inference.ai-nexus.com';
+        switch (type) {
+            case 'llm':
+                return `${baseUrl}/v1/chat/completions`;
+            case 'image-gen':
+                return `${baseUrl}/v1/images/generations`;
+            case 'vision':
+                return `${baseUrl}/v1/images/analyze`;
+            case 'audio':
+                return `${baseUrl}/v1/audio/transcriptions`;
+            case 'embedding':
+                return `${baseUrl}/v1/embeddings`;
+            default:
+                return `${baseUrl}/v1/inference`;
+        }
+    };
+
+    const getCodeExampleByType = (type: string) => {
+        switch (type) {
+            case 'llm':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${getApiEndpointByType(type)}"
+)
+
+response = client.chat.completions.create(
+    model="${service.name}",
+    messages=[
+        {"role": "user", "content": "你好，请介绍一下你自己"}
+    ]
+)
+
+print(response.choices[0].message.content)
+# Usage: response.usage.prompt_tokens, response.usage.completion_tokens`,
+                    curl: `curl ${getApiEndpointByType(type)} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${service.name}",
+    "messages": [{"role": "user", "content": "你好"}]
+  }'`
+                };
+            case 'image-gen':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${getApiEndpointByType(type)}"
+)
+
+response = client.images.generate(
+    model="${service.name}",
+    prompt="一只可爱的猫咪坐在花园里",
+    n=1,           # 生成数量
+    size="1024x1024"
+)
+
+print(response.data[0].url)
+# 计量：生成次数、图片数量`,
+                    curl: `curl ${getApiEndpointByType(type)} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${service.name}",
+    "prompt": "一只可爱的猫咪坐在花园里",
+    "n": 1,
+    "size": "1024x1024"
+  }'`
+                };
+            case 'vision':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${getApiEndpointByType(type)}"
+)
+
+response = client.chat.completions.create(
+    model="${service.name}",
+    messages=[{
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "描述这张图片"},
+            {"type": "image_url", "image_url": {"url": "https://example.com/image.jpg"}}
+        ]
+    }]
+)
+
+print(response.choices[0].message.content)
+# 计量：处理图片数量`,
+                    curl: `curl ${getApiEndpointByType(type)} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${service.name}",
+    "messages": [{
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "描述这张图片"},
+        {"type": "image_url", "image_url": {"url": "https://..."}}
+      ]
+    }]
+  }'`
+                };
+            case 'audio':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${getApiEndpointByType(type)}"
+)
+
+# 语音转文字
+audio_file = open("speech.mp3", "rb")
+response = client.audio.transcriptions.create(
+    model="${service.name}",
+    file=audio_file
+)
+
+print(response.text)
+# 计量：音频时长（秒）`,
+                    curl: `curl ${getApiEndpointByType(type)} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -F file="@speech.mp3" \\
+  -F model="${service.name}"`
+                };
+            case 'embedding':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${getApiEndpointByType(type)}"
+)
+
+response = client.embeddings.create(
+    model="${service.name}",
+    input="要转换为向量的文本"
+)
+
+print(response.data[0].embedding)
+# 计量：token数、向量数`,
+                    curl: `curl ${getApiEndpointByType(type)} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${service.name}",
+    "input": "要转换为向量的文本"
+  }'`
+                };
+            default:
+                return { python: '# 自定义接口', curl: '# 自定义接口' };
+        }
+    };
+
+    const codeExample = getCodeExampleByType(inferenceType);
+
+    // 推理类型配置
+    const inferenceTypeConfig = {
+        'llm': { icon: '🤖', label: 'LLM（大语言模型）', metrics: 'Token（prompt + completion）', color: 'blue' },
+        'image-gen': { icon: '🎨', label: '图像生成', metrics: '生成次数、图片数量、分辨率', color: 'purple' },
+        'vision': { icon: '👁️', label: '视觉/图像识别', metrics: '处理图片数量', color: 'green' },
+        'audio': { icon: '🎵', label: '语音识别/合成', metrics: '音频时长（秒）', color: 'orange' },
+        'embedding': { icon: '📊', label: 'Embedding 向量化', metrics: 'Token数、向量数', color: 'cyan' },
+        'custom': { icon: '⚙️', label: '自定义', metrics: '自定义计量', color: 'gray' },
+    };
+
+    const currentTypeConfig = inferenceTypeConfig[inferenceType as keyof typeof inferenceTypeConfig] || inferenceTypeConfig.custom;
 
     return (
         <div className="space-y-6">
-            {/* API端点配置 */}
+            {/* 推理类型配置 - 顶层独立配置 */}
+            <CardPro title={<><RocketOutlined className="mr-2 text-tech-purple" />推理类型</>}>
+                <div className="mb-4 p-3 bg-purple-50 border border-purple-100 rounded-lg text-sm text-purple-700">
+                    ⚡ 推理类型决定API端点格式、调用方式和计量指标。请根据您部署的模型选择正确的类型。
+                </div>
+                <div className="grid grid-cols-3 gap-4">
+                    {Object.entries(inferenceTypeConfig).map(([key, config]) => (
+                        <div
+                            key={key}
+                            onClick={() => setInferenceType(key)}
+                            className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${inferenceType === key
+                                    ? 'border-tech-purple bg-purple-50 shadow-sm'
+                                    : 'border-gray-200 bg-white hover:border-gray-300'
+                                }`}
+                        >
+                            <div className="flex items-center gap-3 mb-2">
+                                <span className="text-2xl">{config.icon}</span>
+                                <span className="font-medium text-gray-800">{config.label}</span>
+                            </div>
+                            <div className="text-xs text-gray-500">
+                                计量方式：{config.metrics}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </CardPro>
+
+            {/* API端点配置 - 根据类型动态变化 */}
             <CardPro title={<><ApiOutlined className="mr-2 text-tech-blue" />API端点</>}>
                 <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700">
-                    💡 最终用户通过 OpenAI SDK 调用此URL，使用 <code className="bg-blue-100 px-1 rounded">model="{service.name}"</code> 参数指定推理服务。
+                    💡 当前推理类型：<span className="font-bold">{currentTypeConfig.icon} {currentTypeConfig.label}</span>，
+                    API端点格式已自动适配。
                 </div>
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
                         <div className="w-32 text-right text-gray-600 font-medium shrink-0">API URL</div>
                         <div className="flex-1 flex items-center gap-2">
                             <code className="flex-1 bg-gray-100 px-3 py-2 rounded font-mono text-sm text-gray-800">
-                                {service.apiEndpoint}
+                                {getApiEndpointByType(inferenceType)}
                             </code>
                             <ButtonPro type="text" icon={<CopyOutlined />} size="small">复制</ButtonPro>
                         </div>
@@ -938,7 +1144,7 @@ const ApiConfigPanel: React.FC<{ service: InferenceService }> = ({ service }) =>
                             <code className="bg-gray-100 px-3 py-2 rounded font-mono text-sm text-gray-800">
                                 {service.name}
                             </code>
-                            <span className="text-xs text-gray-400 ml-3">用于OpenAI SDK的model参数</span>
+                            <span className="text-xs text-gray-400 ml-3">用于SDK的model参数</span>
                         </div>
                     </div>
                     <div className="flex items-center gap-4">
@@ -993,36 +1199,16 @@ const ApiConfigPanel: React.FC<{ service: InferenceService }> = ({ service }) =>
                 </div>
             </CardPro >
 
-            {/* OpenAI SDK 调用示例 */}
-            < CardPro title={<> <SettingOutlined className="mr-2 text-tech-purple" />调用示例</>}>
+            {/* 调用示例 - 根据推理类型动态变化 */}
+            < CardPro title={<> <SettingOutlined className="mr-2 text-tech-purple" />调用示例 ({currentTypeConfig.label})</>}>
                 <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">Python (OpenAI SDK)</div>
                 <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
-                    <pre className="whitespace-pre-wrap">{`from openai import OpenAI
-
-client = OpenAI(
-    api_key="sk-your-api-key",
-    base_url="${service.apiEndpoint}"
-)
-
-response = client.chat.completions.create(
-    model="${service.name}",  # 通过model参数指定推理服务
-    messages=[
-        {"role": "user", "content": "你好，请介绍一下你自己"}
-    ]
-)
-
-print(response.choices[0].message.content)`}</pre>
+                    <pre className="whitespace-pre-wrap">{codeExample.python}</pre>
                 </div>
 
                 <div className="text-sm font-medium text-gray-700 mb-3 mt-6 border-l-4 border-tech-blue pl-3">cURL</div>
                 <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
-                    <pre className="whitespace-pre-wrap">{`curl ${service.apiEndpoint}/v1/chat/completions \\
-  -H "Authorization: Bearer sk-your-api-key" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "${service.name}",
-    "messages": [{"role": "user", "content": "你好"}]
-  }'`}</pre>
+                    <pre className="whitespace-pre-wrap">{codeExample.curl}</pre>
                 </div>
             </CardPro >
 
