@@ -14,6 +14,7 @@ import CreateInferencePage from './pages/CreateInferencePage';
 import InferenceDetailPage from './pages/InferenceDetailPage';
 import InferencePlaygroundPage from './pages/InferencePlaygroundPage';
 import InferenceVersionDetailPage from './pages/InferenceVersionDetailPage';
+import CreateVersionPage from './pages/CreateVersionPage';
 import AIProxyPage from './pages/AIProxyPage';
 import ModelPage from './pages/ModelPage';
 import DatasetPage from './pages/DatasetPage';
@@ -66,6 +67,7 @@ const App: React.FC = () => {
             <Route path="inference/new" element={<CreateInferencePage />} />
             <Route path="inference/:id" element={<InferenceDetailPage />} />
             <Route path="inference/:id/playground" element={<InferencePlaygroundPage />} />
+            <Route path="inference/:id/version/new" element={<CreateVersionPage />} />
             <Route path="inference/:id/version/:versionId" element={<InferenceVersionDetailPage />} />
             <Route path="models/*" element={<ModelPage />} />
             <Route path="datasets/*" element={<DatasetPage />} />

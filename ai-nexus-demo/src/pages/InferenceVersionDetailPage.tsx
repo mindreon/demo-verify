@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Table, Space, Radio, Select, Empty } from 'antd';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Space, Radio, Select, Empty } from 'antd';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
     SettingOutlined,
@@ -269,11 +269,15 @@ const InferenceVersionDetailPage: React.FC = () => {
         },
         {
             key: 'config',
-            label: <span><SettingOutlined className="mr-1" />版本配置</span>,
+            label: <span><SettingOutlined className="mr-1" />运行配置</span>,
             children: (
                 <div className="space-y-6">
-                    <CardPro title="基础配置" className="shadow-sm">
-                        <Descriptions column={2} bordered size="small">
+                    {/* 基础配置 */}
+                    <CardPro
+                        title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
+                        className="shadow-sm"
+                    >
+                        <Descriptions column={2} bordered size="small" labelStyle={{ width: '150px' }}>
                             <Descriptions.Item label="版本名称">{version.name}</Descriptions.Item>
                             <Descriptions.Item label="版本类型">
                                 <Tag color={version.type === 'main' ? 'blue' : version.type === 'canary' ? 'orange' : 'purple'}>
@@ -282,36 +286,138 @@ const InferenceVersionDetailPage: React.FC = () => {
                             </Descriptions.Item>
                             <Descriptions.Item label="流量权重">{version.trafficWeight}%</Descriptions.Item>
                             <Descriptions.Item label="实例数">{version.replicas}</Descriptions.Item>
-                            <Descriptions.Item label="镜像" span={2}>
-                                <code className="bg-gray-100 px-2 py-1 rounded text-sm">{version.config.image}</code>
+                            <Descriptions.Item label="基础镜像" span={2}>
+                                <div className="font-mono text-sm bg-gray-50 px-2 py-1 rounded inline-block text-gray-600">
+                                    {version.config.image}
+                                </div>
                             </Descriptions.Item>
                         </Descriptions>
                     </CardPro>
 
-                    <CardPro title="资源配置" className="shadow-sm">
-                        <Descriptions column={2} bordered size="small">
-                            <Descriptions.Item label="CPU">{version.config.cpu} Cores</Descriptions.Item>
-                            <Descriptions.Item label="内存">{version.config.memory} GiB</Descriptions.Item>
-                            <Descriptions.Item label="GPU">{version.config.gpu} Cards</Descriptions.Item>
-                            <Descriptions.Item label="加速卡型号">{version.config.acceleratorModel || '-'}</Descriptions.Item>
-                            <Descriptions.Item label="资源池">{version.config.resourcePoolId}</Descriptions.Item>
-                        </Descriptions>
+                    {/* 启动配置 */}
+                    <CardPro
+                        title={<><SettingOutlined className="mr-2 text-tech-blue" />启动配置</>}
+                        className="shadow-sm"
+                    >
+                        <div className="space-y-6">
+                            {/* 参数配置 */}
+                            <div>
+                                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-blue pl-3">参数配置</div>
+                                <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+                                    <div className="flex bg-gray-50 border-b border-gray-200 px-6 py-2 text-xs font-medium text-gray-500">
+                                        <div className="w-1/3">参数名称</div>
+                                        <div className="w-1/3">设定值</div>
+                                    </div>
+                                    <div className="divide-y divide-gray-100">
+                                        {(version.config.params.length > 0 ? version.config.params : [
+                                            { key: 'max_batch_size', value: '32' },
+                                            { key: 'max_tokens', value: '2048' },
+                                            { key: 'temperature', value: '0.7' },
+                                        ]).map((p, idx) => (
+                                            <div key={idx} className="flex px-6 py-3 items-center hover:bg-gray-50/50 transition-colors">
+                                                <div className="w-1/3 text-sm font-medium text-gray-700">{p.key}</div>
+                                                <div className="font-mono text-sm text-gray-600 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 w-fit">
+                                                    {p.value}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 环境变量 */}
+                            <div>
+                                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-green pl-3">环境变量</div>
+                                <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+                                    <div className="flex bg-gray-50 border-b border-gray-200 px-6 py-2 text-xs font-medium text-gray-500">
+                                        <div className="w-1/3">变量名</div>
+                                        <div className="w-1/3">值</div>
+                                    </div>
+                                    <div className="divide-y divide-gray-100">
+                                        {[
+                                            { key: 'MODEL_PATH', value: '/models/' + version.config.image.split(':')[0] },
+                                            { key: 'CUDA_VISIBLE_DEVICES', value: '0,1' },
+                                        ].map((e, idx) => (
+                                            <div key={idx} className="flex px-6 py-3 items-center hover:bg-gray-50/50 transition-colors">
+                                                <div className="w-1/3 text-sm font-medium text-gray-700">{e.key}</div>
+                                                <div className="font-mono text-sm text-gray-600 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 w-fit">
+                                                    {e.value}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 启动命令 */}
+                            <div>
+                                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">启动命令</div>
+                                <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
+                                    python -m vllm.entrypoints.openai.api_server --model /models/{version.config.image.split(':')[0]} --port 8080
+                                </div>
+                            </div>
+                        </div>
                     </CardPro>
 
-                    {version.config.params.length > 0 && (
-                        <CardPro title="启动参数" className="shadow-sm">
-                            <Table
-                                dataSource={version.config.params}
-                                columns={[
-                                    { title: '参数名', dataIndex: 'key', key: 'key' },
-                                    { title: '值', dataIndex: 'value', key: 'value', render: (v: string) => <code className="bg-gray-100 px-2 py-0.5 rounded text-sm">{v}</code> },
-                                ]}
-                                rowKey="key"
-                                pagination={false}
-                                size="small"
-                            />
-                        </CardPro>
-                    )}
+                    {/* 资源配置 */}
+                    <CardPro
+                        title={<><CloudServerOutlined className="mr-2 text-tech-green" />资源配置</>}
+                        className="shadow-sm"
+                    >
+                        <div className="space-y-4">
+                            {/* 资源池 */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">资源池</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {version.config.resourcePoolId} <span className="text-gray-400 text-xs">(生产GPU集群)</span>
+                                </div>
+                            </div>
+
+                            {/* CPU */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">CPU</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {version.config.cpu} Cores
+                                </div>
+                            </div>
+
+                            {/* Memory */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">内存</div>
+                                <div className="flex-1 font-mono text-gray-800">
+                                    {version.config.memory} GiB
+                                </div>
+                            </div>
+
+                            {/* GPU */}
+                            {version.config.gpu > 0 && (
+                                <>
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡型号</div>
+                                        <div className="flex-1 font-mono text-gray-800">
+                                            {version.config.acceleratorModel || 'Tesla V100'}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">数量</div>
+                                        <div className="flex-1 font-mono text-gray-800">
+                                            {version.config.gpu} Cards
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Replicas */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">实例数量</div>
+                                <div className="flex-1">
+                                    <span className="text-tech-blue bg-blue-50 px-2 py-1 rounded font-bold">
+                                        {version.replicas} Pods
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </CardPro>
                 </div>
             ),
         },
