@@ -205,7 +205,7 @@ const FineTunePage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={finetuneData} columns={columnsFineTune} pagination={{ pageSize: 10 }} />
+                <TablePro dataSource={finetuneData} columns={columnsFineTune} pagination={{ pageSize: 10 }} storageKey="finetune" />
             </CardPro>
         </PageContainer>
     );

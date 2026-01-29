@@ -344,7 +344,7 @@ const DevEnvPage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={devEnvData} columns={columns} pagination={{ pageSize: 10 }} />
+                <TablePro dataSource={devEnvData} columns={columns} pagination={{ pageSize: 10 }} storageKey="devenv" />
             </CardPro>
         </PageContainer>
     );

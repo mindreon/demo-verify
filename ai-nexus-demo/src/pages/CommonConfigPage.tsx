@@ -184,6 +184,7 @@ const CommonConfigPage: React.FC = () => {
                     columns={columns}
                     rowKey="id"
                     pagination={{ pageSize: 10 }}
+                    storageKey="commonconfig"
                 />
             </CardPro>
 

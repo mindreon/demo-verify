@@ -155,7 +155,7 @@ const InferencePage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={data} columns={columns} pagination={{ pageSize: 10 }} />
+                <TablePro dataSource={data} columns={columns} pagination={{ pageSize: 10 }} storageKey="inference" />
             </CardPro>
         </PageContainer>
     );

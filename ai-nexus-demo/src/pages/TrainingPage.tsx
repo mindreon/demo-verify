@@ -211,7 +211,7 @@ const TrainingPage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={trainingData} columns={columnsTraining} pagination={{ pageSize: 10 }} />
+                <TablePro dataSource={trainingData} columns={columnsTraining} pagination={{ pageSize: 10 }} storageKey="training" />
             </CardPro>
         </PageContainer>
     );

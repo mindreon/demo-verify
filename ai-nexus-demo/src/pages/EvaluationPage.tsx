@@ -237,7 +237,7 @@ const EvaluationPage: React.FC = () => {
                     </Space>
                 }
             >
-                <TablePro dataSource={evaluationData} columns={columns} pagination={{ pageSize: 10 }} />
+                <TablePro dataSource={evaluationData} columns={columns} pagination={{ pageSize: 10 }} storageKey="evaluation" />
             </CardPro>
         </PageContainer>
     );

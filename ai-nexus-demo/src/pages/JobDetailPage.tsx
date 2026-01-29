@@ -1174,7 +1174,7 @@ const JobDetailPage: React.FC = () => {
         },
         {
             key: 'outputs',
-            label: <span><FolderOutlined className="mr-1" />输出文件</span>,
+            label: <span><FolderOutlined className="mr-1" />产出</span>,
             children: (
                 <CardPro title="输出目录" className="shadow-sm">
                     <div className="flex gap-6">

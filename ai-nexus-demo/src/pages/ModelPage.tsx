@@ -46,6 +46,7 @@ const ModelList: React.FC = () => {
 
             <TablePro
                 dataSource={models}
+                storageKey="models"
                 cardTitle={<><AppstoreAddOutlined className="mr-2 text-tech-blue" />模型列表</>}
                 toolbar={
                     <Space>
