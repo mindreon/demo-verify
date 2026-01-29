@@ -19,13 +19,14 @@ import {
     ExpandOutlined,
     ReloadOutlined,
     ExperimentOutlined,
+    SaveOutlined,
 } from '@ant-design/icons';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService } from '../data/mockInference';
-import type { InferenceService, InferenceVersion } from '../types/inferenceTypes';
+import type { InferenceService, InferenceVersion, ApiKeyUsageData } from '../types/inferenceTypes';
 
 // 流量配置颜色
 const TRAFFIC_COLORS = ['#3b82f6', '#f97316', '#a855f7', '#10b981', '#ef4444', '#6366f1'];
@@ -42,11 +43,7 @@ const VersionManagementPanel: React.FC<{
         message.success(`${action === 'start' ? '启动' : '停止'}请求已发送`);
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const _handleOffline = (version: InferenceVersion) => {
-        console.log('下线版本:', version.name);
-        message.success('版本已下线');
-    };
+
 
     // 参考微调列表的状态渲染
     const renderStatus = (status: string, pods: InferenceVersion['pods']) => {
@@ -910,30 +907,29 @@ const MonitoringPanel: React.FC<{ service: InferenceService }> = ({ service }) =
     );
 };
 
-// API配置Tab
-const ApiConfigPanel: React.FC<{ service: InferenceService }> = ({ service }) => {
-    const [containerPort, setContainerPort] = useState(8080);
-    const [serviceProtocol, setServiceProtocol] = useState('HTTP');
-    const [inferenceType, setInferenceType] = useState<string>('llm');
+// 默认API后缀生成
+const getDefaultApiSuffix = (type: string) => {
+    switch (type) {
+        case 'llm': return '/v1/chat/completions';
+        case 'text': return '/v1/completions'; // 文本生成
+        case 'image-gen': return '/v1/images/generations';
+        case 'image-classification': return '/v1/images/classify'; // 图像分类
+        case 'vision': return '/v1/images/analyze';
+        case 'audio': return '/v1/audio/transcriptions';
+        case 'embedding': return '/v1/embeddings';
+        default: return '/v1/inference';
+    }
+};
 
-    // 根据推理类型生成对应的API端点和示例
-    const getApiEndpointByType = (type: string) => {
-        const baseUrl = 'http://inference.ai-nexus.com';
-        switch (type) {
-            case 'llm':
-                return `${baseUrl}/v1/chat/completions`;
-            case 'image-gen':
-                return `${baseUrl}/v1/images/generations`;
-            case 'vision':
-                return `${baseUrl}/v1/images/analyze`;
-            case 'audio':
-                return `${baseUrl}/v1/audio/transcriptions`;
-            case 'embedding':
-                return `${baseUrl}/v1/embeddings`;
-            default:
-                return `${baseUrl}/v1/inference`;
-        }
-    };
+// 调用示例Tab
+const CallExamplePanel: React.FC<{
+    service: InferenceService;
+    inferenceType: string;
+    apiSuffix: string;
+    modelParameter: string;
+}> = ({ service: _service, inferenceType, apiSuffix, modelParameter }) => {
+    const baseUrl = 'http://inference.ai-nexus.com';
+    const fullUrl = `${baseUrl}${apiSuffix}`;
 
     const getCodeExampleByType = (type: string) => {
         switch (type) {
@@ -943,11 +939,12 @@ const ApiConfigPanel: React.FC<{ service: InferenceService }> = ({ service }) =>
 
 client = OpenAI(
     api_key="sk-your-api-key",
-    base_url="${getApiEndpointByType(type)}"
+    base_url="${fullUrl}"
 )
 
+# Chat Completion
 response = client.chat.completions.create(
-    model="${service.name}",
+    model="${modelParameter}",
     messages=[
         {"role": "user", "content": "你好，请介绍一下你自己"}
     ]
@@ -955,12 +952,39 @@ response = client.chat.completions.create(
 
 print(response.choices[0].message.content)
 # Usage: response.usage.prompt_tokens, response.usage.completion_tokens`,
-                    curl: `curl ${getApiEndpointByType(type)} \\
+                    curl: `curl ${fullUrl} \\
   -H "Authorization: Bearer sk-your-api-key" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "${service.name}",
+    "model": "${modelParameter}",
     "messages": [{"role": "user", "content": "你好"}]
+  }'`
+                };
+            case 'text':
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${fullUrl}"
+)
+
+# Text Completion
+response = client.completions.create(
+    model="${modelParameter}",
+    prompt="Once upon a time",
+    max_tokens=50
+)
+
+print(response.choices[0].text)
+# Usage: response.usage.prompt_tokens, response.usage.completion_tokens`,
+                    curl: `curl ${fullUrl} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${modelParameter}",
+    "prompt": "Once upon a time",
+    "max_tokens": 50
   }'`
                 };
             case 'image-gen':
@@ -969,11 +993,11 @@ print(response.choices[0].message.content)
 
 client = OpenAI(
     api_key="sk-your-api-key",
-    base_url="${getApiEndpointByType(type)}"
+    base_url="${fullUrl}"
 )
 
 response = client.images.generate(
-    model="${service.name}",
+    model="${modelParameter}",
     prompt="一只可爱的猫咪坐在花园里",
     n=1,           # 生成数量
     size="1024x1024"
@@ -981,15 +1005,37 @@ response = client.images.generate(
 
 print(response.data[0].url)
 # 计量：生成次数、图片数量`,
-                    curl: `curl ${getApiEndpointByType(type)} \\
+                    curl: `curl ${fullUrl} \\
   -H "Authorization: Bearer sk-your-api-key" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "${service.name}",
+    "model": "${modelParameter}",
     "prompt": "一只可爱的猫咪坐在花园里",
     "n": 1,
     "size": "1024x1024"
   }'`
+                };
+            case 'image-classification':
+                return {
+                    python: `import requests
+
+url = "${fullUrl}"
+headers = { "Authorization": "Bearer sk-your-api-key" }
+
+# 上传图片进行分类
+files = {'file': open('cat.jpg', 'rb')}
+data = {'model': '${modelParameter}'}
+
+response = requests.post(url, headers=headers, files=files, data=data)
+
+# 解析分类结果
+results = response.json()
+for item in results['labels']:
+    print(f"{item['class']}: {item['confidence']}")`,
+                    curl: `curl -X POST ${fullUrl} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -F "file=@cat.jpg" \\
+  -F "model=${modelParameter}"`
                 };
             case 'vision':
                 return {
@@ -997,11 +1043,11 @@ print(response.data[0].url)
 
 client = OpenAI(
     api_key="sk-your-api-key",
-    base_url="${getApiEndpointByType(type)}"
+    base_url="${fullUrl}"
 )
 
 response = client.chat.completions.create(
-    model="${service.name}",
+    model="${modelParameter}",
     messages=[{
         "role": "user",
         "content": [
@@ -1013,11 +1059,11 @@ response = client.chat.completions.create(
 
 print(response.choices[0].message.content)
 # 计量：处理图片数量`,
-                    curl: `curl ${getApiEndpointByType(type)} \\
+                    curl: `curl ${fullUrl} \\
   -H "Authorization: Bearer sk-your-api-key" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "${service.name}",
+    "model": "${modelParameter}",
     "messages": [{
       "role": "user",
       "content": [
@@ -1033,22 +1079,22 @@ print(response.choices[0].message.content)
 
 client = OpenAI(
     api_key="sk-your-api-key",
-    base_url="${getApiEndpointByType(type)}"
+    base_url="${fullUrl}"
 )
 
 # 语音转文字
 audio_file = open("speech.mp3", "rb")
 response = client.audio.transcriptions.create(
-    model="${service.name}",
+    model="${modelParameter}",
     file=audio_file
 )
 
 print(response.text)
 # 计量：音频时长（秒）`,
-                    curl: `curl ${getApiEndpointByType(type)} \\
+                    curl: `curl ${fullUrl} \\
   -H "Authorization: Bearer sk-your-api-key" \\
   -F file="@speech.mp3" \\
-  -F model="${service.name}"`
+  -F model="${modelParameter}"`
                 };
             case 'embedding':
                 return {
@@ -1056,95 +1102,220 @@ print(response.text)
 
 client = OpenAI(
     api_key="sk-your-api-key",
-    base_url="${getApiEndpointByType(type)}"
+    base_url="${fullUrl}"
 )
 
 response = client.embeddings.create(
-    model="${service.name}",
+    model="${modelParameter}",
     input="要转换为向量的文本"
 )
 
 print(response.data[0].embedding)
 # 计量：token数、向量数`,
-                    curl: `curl ${getApiEndpointByType(type)} \\
+                    curl: `curl ${fullUrl} \\
   -H "Authorization: Bearer sk-your-api-key" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "${service.name}",
+    "model": "${modelParameter}",
     "input": "要转换为向量的文本"
   }'`
                 };
+            case 'object-detection':
+                return {
+                    python: `import requests
+import json
+
+url = "${fullUrl}"
+headers = {
+  "Authorization": "Bearer sk-your-api-key"
+}
+
+# 上传图片进行检测
+files = {'file': open('image.jpg', 'rb')}
+data = {'model': '${modelParameter}', 'threshold': 0.5}
+
+response = requests.post(url, headers=headers, files=files, data=data)
+
+# 解析检测结果 (Bounding Boxes)
+results = response.json()
+for obj in results['objects']:
+    print(f"{obj['label']}: {obj['confidence']} at {obj['box']}")`,
+                    curl: `curl -X POST ${fullUrl} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -F "file=@image.jpg" \\
+  -F "model=${modelParameter}" \\
+  -F "threshold=0.5"`
+                };
             default:
-                return { python: '# 自定义接口', curl: '# 自定义接口' };
+                return {
+                    python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-your-api-key",
+    base_url="${fullUrl}"
+)
+
+response = client.chat.completions.create(
+    model="${modelParameter}",
+    messages=[
+        {"role": "user", "content": "你好，请介绍一下你自己"}
+    ]
+)
+
+print(response.choices[0].message.content)
+# Usage: response.usage.prompt_tokens, response.usage.completion_tokens`,
+                    curl: `curl ${fullUrl} \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${modelParameter}",
+    "messages": [{"role": "user", "content": "你好"}]
+  }'`
+                };
         }
     };
 
     const codeExample = getCodeExampleByType(inferenceType);
+    // 推理类型配置(用于显示Label)
+    const inferenceTypeConfig = {
+        'llm': { label: 'LLM（大语言模型）' },
+        'text': { label: '文本生成' },
+        'image-gen': { label: '图像生成' },
+        'image-classification': { label: '图像分类' },
+        'vision': { label: '视觉/图像识别' },
+        'object-detection': { label: '目标检测' },
+        'audio': { label: '语音识别/合成' },
+        'embedding': { label: 'Embedding 向量化' },
+        'custom': { label: '自定义' },
+    };
+    const currentTypeLabel = inferenceTypeConfig[inferenceType as keyof typeof inferenceTypeConfig]?.label || '自定义';
+
+    return (
+        <CardPro title={<> <SettingOutlined className="mr-2 text-tech-purple" />调用示例 ({currentTypeLabel})</>}>
+            <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">Python (OpenAI SDK)</div>
+            <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
+                <pre className="whitespace-pre-wrap">{codeExample.python}</pre>
+            </div>
+
+            <div className="text-sm font-medium text-gray-700 mb-3 mt-6 border-l-4 border-tech-blue pl-3">cURL</div>
+            <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
+                <pre className="whitespace-pre-wrap">{codeExample.curl}</pre>
+            </div>
+        </CardPro >
+    );
+};
+const ApiConfigPanel: React.FC<{
+    service: InferenceService;
+    inferenceType: string;
+    setInferenceType: (type: string) => void;
+    apiSuffix: string;
+    setApiSuffix: (suffix: string) => void;
+    modelParameter: string;
+    setModelParameter: (name: string) => void;
+}> = ({ service, inferenceType, setInferenceType, apiSuffix, setApiSuffix, modelParameter, setModelParameter }) => {
+    const [containerPort, setContainerPort] = useState(8080);
+    const [serviceProtocol, setServiceProtocol] = useState('HTTP');
+    // 独立的编辑模式状态
+    const [editingApi, setEditingApi] = useState(false);
+    const [editingPort, setEditingPort] = useState(false);
+    const [editingGateway, setEditingGateway] = useState(false);
+    const baseUrl = 'http://inference.ai-nexus.com';
 
     // 推理类型配置
     const inferenceTypeConfig = {
-        'llm': { icon: '🤖', label: 'LLM（大语言模型）', metrics: 'Token（prompt + completion）', color: 'blue' },
-        'image-gen': { icon: '🎨', label: '图像生成', metrics: '生成次数、图片数量、分辨率', color: 'purple' },
-        'vision': { icon: '👁️', label: '视觉/图像识别', metrics: '处理图片数量', color: 'green' },
-        'audio': { icon: '🎵', label: '语音识别/合成', metrics: '音频时长（秒）', color: 'orange' },
-        'embedding': { icon: '📊', label: 'Embedding 向量化', metrics: 'Token数、向量数', color: 'cyan' },
-        'custom': { icon: '⚙️', label: '自定义', metrics: '自定义计量', color: 'gray' },
+        'llm': { icon: '🤖', label: 'LLM', metrics: 'Token' },
+        'text': { icon: '📝', label: '文本', metrics: 'Token' }, // Added
+        'image-gen': { icon: '🎨', label: '绘图', metrics: '生成数' },
+        'image-classification': { icon: '🏷️', label: '分类', metrics: '图片数' }, // Added
+        'vision': { icon: '👁️', label: '视觉', metrics: '图片数' },
+        'object-detection': { icon: '🔍', label: '检测', metrics: '次数' },
+        'audio': { icon: '🎵', label: '语音', metrics: '时长' },
+        'embedding': { icon: '📊', label: '向量', metrics: 'Token' },
+        'custom': { icon: '⚙️', label: '自定义', metrics: '自定义' },
     };
 
     const currentTypeConfig = inferenceTypeConfig[inferenceType as keyof typeof inferenceTypeConfig] || inferenceTypeConfig.custom;
 
+    // 生成Select选项
+    const inferenceTypeOptions = Object.entries(inferenceTypeConfig).map(([key, config]) => ({
+        value: key,
+        label: (
+            <span className="flex items-center gap-2">
+                <span>{config.icon}</span>
+                <span>{config.label}</span>
+                <span className="text-gray-400 text-xs ml-2">({config.metrics})</span>
+            </span>
+        ),
+    }));
+
     return (
         <div className="space-y-6">
-            {/* 推理类型配置 - 顶层独立配置 */}
-            <CardPro title={<><RocketOutlined className="mr-2 text-tech-purple" />推理类型</>}>
-                <div className="mb-4 p-3 bg-purple-50 border border-purple-100 rounded-lg text-sm text-purple-700">
-                    ⚡ 推理类型决定API端点格式、调用方式和计量指标。请根据您部署的模型选择正确的类型。
+            {/* API端点配置 */}
+            <CardPro title={
+                <div className="flex items-center justify-between w-full">
+                    <span><ApiOutlined className="mr-2 text-tech-blue" />API端点</span>
+                    {!editingApi ? (
+                        <ButtonPro type="primary" size="small" onClick={() => setEditingApi(true)}>
+                            编辑配置
+                        </ButtonPro>
+                    ) : (
+                        <Space>
+                            <ButtonPro size="small" onClick={() => { setEditingApi(false); message.info('已取消修改'); }}>取消</ButtonPro>
+                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingApi(false); message.success('API端点配置已保存'); }}>保存</ButtonPro>
+                        </Space>
+                    )}
                 </div>
-                <div className="grid grid-cols-3 gap-4">
-                    {Object.entries(inferenceTypeConfig).map(([key, config]) => (
-                        <div
-                            key={key}
-                            onClick={() => setInferenceType(key)}
-                            className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${inferenceType === key
-                                    ? 'border-tech-purple bg-purple-50 shadow-sm'
-                                    : 'border-gray-200 bg-white hover:border-gray-300'
-                                }`}
-                        >
-                            <div className="flex items-center gap-3 mb-2">
-                                <span className="text-2xl">{config.icon}</span>
-                                <span className="font-medium text-gray-800">{config.label}</span>
-                            </div>
-                            <div className="text-xs text-gray-500">
-                                计量方式：{config.metrics}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </CardPro>
-
-            {/* API端点配置 - 根据类型动态变化 */}
-            <CardPro title={<><ApiOutlined className="mr-2 text-tech-blue" />API端点</>}>
-                <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700">
-                    💡 当前推理类型：<span className="font-bold">{currentTypeConfig.icon} {currentTypeConfig.label}</span>，
-                    API端点格式已自动适配。
-                </div>
+            }>
+                {!editingApi && (
+                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
+                        <LockOutlined />
+                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
+                    </div>
+                )}
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
+                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">推理类型</div>
+                        <div className="flex-1 flex items-center gap-3">
+                            <Select
+                                value={inferenceType}
+                                onChange={setInferenceType}
+                                options={inferenceTypeOptions}
+                                className="w-64"
+                                size="middle"
+                                disabled={!editingApi}
+                            />
+                            <span className="text-xs text-gray-400">计量：{currentTypeConfig.metrics}</span>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-4">
                         <div className="w-32 text-right text-gray-600 font-medium shrink-0">API URL</div>
-                        <div className="flex-1 flex items-center gap-2">
-                            <code className="flex-1 bg-gray-100 px-3 py-2 rounded font-mono text-sm text-gray-800">
-                                {getApiEndpointByType(inferenceType)}
-                            </code>
-                            <ButtonPro type="text" icon={<CopyOutlined />} size="small">复制</ButtonPro>
+                        <div className="flex items-center max-w-lg">
+                            <div className="flex-shrink-0 bg-gray-100 border border-r-0 border-gray-300 px-3 py-1.5 rounded-l text-gray-500 text-sm font-mono select-none h-[32px] leading-[20px]">
+                                {baseUrl}
+                            </div>
+                            <input
+                                type="text"
+                                value={apiSuffix}
+                                onChange={(e) => setApiSuffix(e.target.value)}
+                                disabled={!editingApi}
+                                className={`w-48 border border-gray-300 rounded-r px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-tech-blue h-[32px] transition-colors ${!editingApi ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'bg-white'}`}
+                            />
+                            <ButtonPro type="text" icon={<CopyOutlined />} size="small" className="ml-2">复制</ButtonPro>
                         </div>
                     </div>
                     <div className="flex items-center gap-4">
                         <div className="w-32 text-right text-gray-600 font-medium shrink-0">Model 参数</div>
                         <div className="flex-1">
-                            <code className="bg-gray-100 px-3 py-2 rounded font-mono text-sm text-gray-800">
-                                {service.name}
-                            </code>
-                            <span className="text-xs text-gray-400 ml-3">用于SDK的model参数</span>
+                            <div className="flex items-center gap-2 max-w-md">
+                                <input
+                                    type="text"
+                                    value={modelParameter}
+                                    onChange={(e) => setModelParameter(e.target.value)}
+                                    disabled={!editingApi}
+                                    className={`flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-tech-blue h-[32px] transition-colors ${!editingApi ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'bg-white'}`}
+                                />
+                                <span className="text-xs text-gray-400 shrink-0">用于SDK的model参数</span>
+                            </div>
                         </div>
                     </div>
                     <div className="flex items-center gap-4">
@@ -1160,7 +1331,27 @@ print(response.data[0].embedding)
             </CardPro>
 
             {/* 端口转发配置 */}
-            <CardPro title={<><CloudServerOutlined className="mr-2 text-tech-green" />端口转发配置</>}>
+            <CardPro title={
+                <div className="flex items-center justify-between w-full">
+                    <span><CloudServerOutlined className="mr-2 text-tech-green" />端口转发配置</span>
+                    {!editingPort ? (
+                        <ButtonPro type="primary" size="small" onClick={() => setEditingPort(true)}>
+                            编辑配置
+                        </ButtonPro>
+                    ) : (
+                        <Space>
+                            <ButtonPro size="small" onClick={() => { setEditingPort(false); message.info('已取消修改'); }}>取消</ButtonPro>
+                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingPort(false); message.success('端口配置已保存'); }}>保存</ButtonPro>
+                        </Space>
+                    )}
+                </div>
+            }>
+                {!editingPort && (
+                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
+                        <LockOutlined />
+                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
+                    </div>
+                )}
                 <div className="mb-4 p-3 bg-orange-50 border border-orange-100 rounded-lg text-sm text-orange-700">
                     <p>⚠️ 端口配置决定网关将请求转发到Pod的哪个端口。请确保与容器内服务监听端口一致。</p>
                     <p className="mt-1 font-medium">⚠️ 请务必保证所有版本端口都一致，否则无法正常调用。</p>
@@ -1172,6 +1363,7 @@ print(response.data[0].embedding)
                             value={serviceProtocol}
                             onChange={setServiceProtocol}
                             className="w-40"
+                            disabled={!editingPort}
                             options={[
                                 { value: 'HTTP', label: 'HTTP' },
                                 { value: 'HTTPS', label: 'HTTPS' },
@@ -1187,6 +1379,7 @@ print(response.data[0].embedding)
                             min={1}
                             max={65535}
                             className="w-40"
+                            disabled={!editingPort}
                         />
                         <span className="text-xs text-gray-400">Pod内服务监听的端口</span>
                     </div>
@@ -1197,41 +1390,49 @@ print(response.data[0].embedding)
                         </code>
                     </div>
                 </div>
-            </CardPro >
-
-            {/* 调用示例 - 根据推理类型动态变化 */}
-            < CardPro title={<> <SettingOutlined className="mr-2 text-tech-purple" />调用示例 ({currentTypeConfig.label})</>}>
-                <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">Python (OpenAI SDK)</div>
-                <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
-                    <pre className="whitespace-pre-wrap">{codeExample.python}</pre>
-                </div>
-
-                <div className="text-sm font-medium text-gray-700 mb-3 mt-6 border-l-4 border-tech-blue pl-3">cURL</div>
-                <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
-                    <pre className="whitespace-pre-wrap">{codeExample.curl}</pre>
-                </div>
-            </CardPro >
+            </CardPro>
 
             {/* 网关配置 */}
-            < CardPro title={<> <SettingOutlined className="mr-2 text-gray-500" />网关配置</>}>
+            <CardPro title={
+                <div className="flex items-center justify-between w-full">
+                    <span><SettingOutlined className="mr-2 text-gray-500" />网关配置</span>
+                    {!editingGateway ? (
+                        <ButtonPro type="primary" size="small" onClick={() => setEditingGateway(true)}>
+                            编辑配置
+                        </ButtonPro>
+                    ) : (
+                        <Space>
+                            <ButtonPro size="small" onClick={() => { setEditingGateway(false); message.info('已取消修改'); }}>取消</ButtonPro>
+                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingGateway(false); message.success('网关配置已保存'); }}>保存</ButtonPro>
+                        </Space>
+                    )}
+                </div>
+            }>
+                {!editingGateway && (
+                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
+                        <LockOutlined />
+                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
+                    </div>
+                )}
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
                         <span className="text-gray-600 w-32 text-right">启用网关:</span>
-                        <Switch checked={service.gatewayConfig.enabled} />
+                        <Switch checked={service.gatewayConfig.enabled} disabled={!editingGateway} />
                     </div>
                     <div className="flex items-center gap-4">
                         <span className="text-gray-600 w-32 text-right">限流 (QPS):</span>
-                        <InputNumber value={service.gatewayConfig.rateLimit} className="w-40" />
+                        <InputNumber value={service.gatewayConfig.rateLimit} className="w-40" disabled={!editingGateway} />
                     </div>
                     <div className="flex items-center gap-4">
                         <span className="text-gray-600 w-32 text-right">超时时间 (s):</span>
-                        <InputNumber value={service.gatewayConfig.timeout} className="w-40" />
+                        <InputNumber value={service.gatewayConfig.timeout} className="w-40" disabled={!editingGateway} />
                     </div>
                     <div className="flex items-center gap-4">
                         <span className="text-gray-600 w-32 text-right">认证方式:</span>
                         <Select
                             value={service.gatewayConfig.authType}
                             className="w-40"
+                            disabled={!editingGateway}
                             options={[
                                 { value: 'none', label: '无认证' },
                                 { value: 'apiKey', label: 'API Key' },
@@ -1240,25 +1441,155 @@ print(response.data[0].embedding)
                         />
                     </div>
                 </div>
-            </CardPro >
-        </div >
+            </CardPro>
+        </div>
+
     );
 };
 
-// Mock API Key 使用数据
-const mockApiKeyUsageData = [
-    {
-        id: 'key-1',
-        name: 'prod-api-key-001',
-        description: '生产环境主Key',
-        status: 'active',
-        createdAt: '2023-10-15',
-        lastUsed: '2023-10-28 15:32:00',
-        totalCalls: 158432,
+// 根据类型获取 Mock API Key 使用数据
+const getMockApiKeyUsageData = (type: string): ApiKeyUsageData[] => {
+    const baseData = [
+        {
+            id: 'key-1',
+            name: 'prod-api-key-001',
+            description: '生产环境主Key',
+            status: 'active' as const,
+            createdAt: '2023-10-15',
+            lastUsed: '2023-10-28 15:32:00',
+            totalCalls: 158432,
+        },
+        {
+            id: 'key-2',
+            name: 'dev-api-key-002',
+            description: '开发环境测试Key',
+            status: 'active' as const,
+            createdAt: '2023-10-18',
+            lastUsed: '2023-10-28 14:15:00',
+            totalCalls: 24567,
+        }
+    ];
+
+    if (type === 'image-gen') {
+        return baseData.map(k => ({
+            ...k,
+            usage: {
+                images: Math.floor(k.totalCalls * 1.2), // 假设平均每次1.2张
+                totalGenerated: k.totalCalls,
+            },
+            dailyUsage: [
+                { date: '10-22', images: 4500 },
+                { date: '10-23', images: 5200 },
+                { date: '10-24', images: 4800 },
+                { date: '10-25', images: 6100 },
+                { date: '10-26', images: 5800 },
+                { date: '10-27', images: 5500 },
+                { date: '10-28', images: 3200 },
+            ],
+            recentCalls: [
+                { key: '1', time: '15:32:00', requestId: 'req_img1', size: '1024x1024', n: 1, cost: 0.04 },
+                { key: '2', time: '15:31:45', requestId: 'req_img2', size: '512x512', n: 2, cost: 0.06 },
+                { key: '3', time: '15:31:22', requestId: 'req_img3', size: '1024x1024', n: 1, cost: 0.04 },
+                { key: '4', time: '15:30:58', requestId: 'req_img4', size: '1024x1024', n: 4, cost: 0.16 },
+                { key: '5', time: '15:30:15', requestId: 'req_img5', size: '256x256', n: 1, cost: 0.02 },
+            ],
+            metrics: {
+                main: { label: 'Images Generated', value: Math.floor(k.totalCalls * 1.2).toLocaleString(), unit: '张', color: 'purple' },
+                sub1: { label: 'Total Requests', value: k.totalCalls.toLocaleString(), unit: '次', color: 'blue' },
+                sub2: { label: 'Avg Size', value: '1024x1024', unit: '', color: 'green' },
+                cost: { label: '预估费用', value: '¥' + (k.totalCalls * 0.04).toFixed(2), unit: '', color: 'orange' }
+            }
+        }));
+    } else if (type === 'audio') {
+        return baseData.map(k => ({
+            ...k,
+            usage: { audioSeconds: k.totalCalls * 15 }, // 假设平均15秒
+            dailyUsage: [
+                { date: '10-22', seconds: 45000 },
+                { date: '10-23', seconds: 52000 },
+                { date: '10-24', seconds: 48000 },
+                { date: '10-25', seconds: 61000 },
+                { date: '10-26', seconds: 58000 },
+                { date: '10-27', seconds: 55000 },
+                { date: '10-28', seconds: 32000 },
+            ],
+            recentCalls: [
+                { key: '1', time: '15:32:00', requestId: 'req_aud1', duration: '12s', format: 'mp3', cost: 0.01 },
+                { key: '2', time: '15:31:45', requestId: 'req_aud2', duration: '45s', format: 'wav', cost: 0.04 },
+                { key: '3', time: '15:31:22', requestId: 'req_aud3', duration: '5s', format: 'mp3', cost: 0.005 },
+                { key: '4', time: '15:30:58', requestId: 'req_aud4', duration: '120s', format: 'm4a', cost: 0.1 },
+                { key: '5', time: '15:30:15', requestId: 'req_aud5', duration: '8s', format: 'mp3', cost: 0.008 },
+            ],
+            metrics: {
+                main: { label: 'Audio Duration', value: (k.totalCalls * 15 / 60).toFixed(1), unit: '分', color: 'orange' },
+                sub1: { label: 'Total Requests', value: k.totalCalls.toLocaleString(), unit: '次', color: 'blue' },
+                sub2: { label: 'Avg Duration', value: '15s', unit: '', color: 'green' },
+                cost: { label: '预估费用', value: '¥' + (k.totalCalls * 0.01).toFixed(2), unit: '', color: 'orange' }
+            }
+        }));
+    } else if (type === 'vision') {
+        return baseData.map(k => ({
+            ...k,
+            usage: { imagesProcessed: k.totalCalls },
+            dailyUsage: [
+                { date: '10-22', images: 4500 },
+                { date: '10-23', images: 5200 },
+                { date: '10-24', images: 4800 },
+                { date: '10-25', images: 6100 },
+                { date: '10-26', images: 5800 },
+                { date: '10-27', images: 5500 },
+                { date: '10-28', images: 3200 },
+            ],
+            recentCalls: [
+                { key: '1', time: '15:32:00', requestId: 'req_vis1', count: 1, resolution: '1080p', cost: 0.02 },
+                { key: '2', time: '15:31:45', requestId: 'req_vis2', count: 3, resolution: '720p', cost: 0.06 },
+                { key: '3', time: '15:31:22', requestId: 'req_vis3', count: 1, resolution: '4k', cost: 0.05 },
+                { key: '4', time: '15:30:58', requestId: 'req_vis4', count: 2, resolution: '1080p', cost: 0.04 },
+                { key: '5', time: '15:30:15', requestId: 'req_vis5', count: 1, resolution: '1080p', cost: 0.02 },
+            ],
+            metrics: {
+                main: { label: 'Images Processed', value: k.totalCalls.toLocaleString(), unit: '张', color: 'green' },
+                sub1: { label: 'Total Requests', value: k.totalCalls.toLocaleString(), unit: '次', color: 'blue' },
+                sub2: { label: 'Avg Resolution', value: '1080p', unit: '', color: 'purple' },
+                cost: { label: '预估费用', value: '¥' + (k.totalCalls * 0.02).toFixed(2), unit: '', color: 'orange' }
+            }
+        }));
+    } else if (type === 'object-detection') {
+        return baseData.map(k => ({
+            ...k,
+            usage: { totalCalls: k.totalCalls },
+            dailyUsage: [
+                { date: '10-22', calls: 4500 },
+                { date: '10-23', calls: 5200 },
+                { date: '10-24', calls: 4800 },
+                { date: '10-25', calls: 6100 },
+                { date: '10-26', calls: 5800 },
+                { date: '10-27', calls: 5500 },
+                { date: '10-28', calls: 3200 },
+            ],
+            recentCalls: [
+                { key: '1', time: '15:32:00', requestId: 'req_obj1', objectsDetected: 5, confidence: '0.92', cost: 0.01 },
+                { key: '2', time: '15:31:45', requestId: 'req_obj2', objectsDetected: 12, confidence: '0.88', cost: 0.01 },
+                { key: '3', time: '15:31:22', requestId: 'req_obj3', objectsDetected: 3, confidence: '0.95', cost: 0.01 },
+                { key: '4', time: '15:30:58', requestId: 'req_obj4', objectsDetected: 8, confidence: '0.85', cost: 0.01 },
+                { key: '5', time: '15:30:15', requestId: 'req_obj5', objectsDetected: 0, confidence: '-', cost: 0.01 },
+            ],
+            metrics: {
+                main: { label: 'Inference Calls', value: k.totalCalls.toLocaleString(), unit: '次', color: 'blue' },
+                sub1: { label: 'Obj Detected Avg', value: '6.2', unit: '个/图', color: 'purple' },
+                sub2: { label: 'Avg Latency', value: '120ms', unit: '', color: 'green' },
+                cost: { label: '预估费用', value: '¥' + (k.totalCalls * 0.01).toFixed(2), unit: '', color: 'orange' }
+            }
+        }));
+    }
+
+    // Default LLM and others
+    return baseData.map(k => ({
+        ...k,
         usage: {
-            promptTokens: 12584320,
-            completionTokens: 8432180,
-            totalTokens: 21016500,
+            promptTokens: k.totalCalls * 80,
+            completionTokens: k.totalCalls * 50,
+            totalTokens: k.totalCalls * 130,
         },
         dailyUsage: [
             { date: '10-22', prompt: 580000, completion: 420000 },
@@ -1269,56 +1600,83 @@ const mockApiKeyUsageData = [
             { date: '10-27', prompt: 650000, completion: 480000 },
             { date: '10-28', prompt: 430000, completion: 310000 },
         ],
-    },
-    {
-        id: 'key-2',
-        name: 'dev-api-key-002',
-        description: '开发环境测试Key',
-        status: 'active',
-        createdAt: '2023-10-18',
-        lastUsed: '2023-10-28 14:15:00',
-        totalCalls: 24567,
-        usage: {
-            promptTokens: 1845600,
-            completionTokens: 1234500,
-            totalTokens: 3080100,
-        },
-        dailyUsage: [
-            { date: '10-22', prompt: 85000, completion: 62000 },
-            { date: '10-23', prompt: 92000, completion: 68000 },
-            { date: '10-24', prompt: 78000, completion: 55000 },
-            { date: '10-25', prompt: 110000, completion: 82000 },
-            { date: '10-26', prompt: 95000, completion: 70000 },
-            { date: '10-27', prompt: 88000, completion: 65000 },
-            { date: '10-28', prompt: 52000, completion: 38000 },
+        recentCalls: [
+            { key: '1', time: '15:32:00', requestId: 'req_abc123', prompt: 1256, completion: 892, total: 2148, cost: 0.04 },
+            { key: '2', time: '15:31:45', requestId: 'req_def456', prompt: 2105, completion: 1534, total: 3639, cost: 0.07 },
+            { key: '3', time: '15:31:22', requestId: 'req_ghi789', prompt: 856, completion: 623, total: 1479, cost: 0.03 },
+            { key: '4', time: '15:30:58', requestId: 'req_jkl012', prompt: 1892, completion: 1245, total: 3137, cost: 0.06 },
+            { key: '5', time: '15:30:15', requestId: 'req_mno345', prompt: 3214, completion: 2156, total: 5370, cost: 0.11 },
         ],
-    },
-];
+        metrics: {
+            main: { label: 'Total Tokens', value: ((k.totalCalls * 130) / 1000000).toFixed(2) + 'M', unit: 'Tokens', color: 'purple' },
+            sub1: { label: 'Prompt Tokens', value: ((k.totalCalls * 80) / 1000000).toFixed(2) + 'M', unit: '', color: 'blue' },
+            sub2: { label: 'Completion Tokens', value: ((k.totalCalls * 50) / 1000000).toFixed(2) + 'M', unit: '', color: 'green' },
+            cost: { label: '预估费用', value: '¥' + ((k.totalCalls * 130) * 0.00002).toFixed(2), unit: '', color: 'orange' }
+        }
+    }));
+};
 
 // API Key 管理Tab
-const ApiKeyManagementPanel: React.FC<{ service: InferenceService }> = ({ service }) => {
-    const [selectedKey, setSelectedKey] = useState<string>(mockApiKeyUsageData[0]?.id || '');
-    const selectedKeyData = mockApiKeyUsageData.find(k => k.id === selectedKey);
+const ApiKeyManagementPanel: React.FC<{ service: InferenceService; inferenceType: string }> = ({ service: _service, inferenceType }) => {
+    const mockData = getMockApiKeyUsageData(inferenceType);
+    const [selectedKey, setSelectedKey] = useState<string>(mockData[0]?.id || '');
+    const selectedKeyData = mockData.find(k => k.id === selectedKey);
 
-    // 格式化token数量
-    const formatTokens = (num: number) => {
-        if (num >= 1000000) return `${(num / 1000000).toFixed(2)}M`;
-        if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-        return num.toString();
+
+
+    // 动态生成列
+    const getColumns = () => {
+        const commonCols = [
+            { title: '时间', dataIndex: 'time', key: 'time', width: 100 },
+            { title: 'Request ID', dataIndex: 'requestId', key: 'requestId', width: 120, render: (v: string) => <code className="text-xs bg-gray-100 px-1 rounded">{v}</code> },
+        ];
+
+        if (inferenceType === 'image-gen') {
+            return [...commonCols,
+            { title: 'Size', dataIndex: 'size', key: 'size' },
+            { title: 'Count (n)', dataIndex: 'n', key: 'n' },
+            { title: 'Cost', dataIndex: 'cost', key: 'cost', render: (v: number) => `¥${v}` },
+            ];
+        } else if (inferenceType === 'audio') {
+            return [...commonCols,
+            { title: 'Duration', dataIndex: 'duration', key: 'duration' },
+            { title: 'Format', dataIndex: 'format', key: 'format' },
+            { title: 'Cost', dataIndex: 'cost', key: 'cost', render: (v: number) => `¥${v}` },
+            ];
+        } else if (inferenceType === 'vision') {
+            return [...commonCols,
+            { title: 'Images', dataIndex: 'count', key: 'count' },
+            { title: 'Resolution', dataIndex: 'resolution', key: 'resolution' },
+            { title: 'Cost', dataIndex: 'cost', key: 'cost', render: (v: number) => `¥${v}` },
+            ];
+        } else if (inferenceType === 'object-detection') {
+            return [...commonCols,
+            { title: 'Objects Detected', dataIndex: 'objectsDetected', key: 'objectsDetected', render: (v: number) => <span className="font-bold">{v}</span> },
+            { title: 'Max Confidence', dataIndex: 'confidence', key: 'confidence', render: (v: string) => <span className={`text-${parseFloat(v) > 0.9 ? 'green' : 'orange'}-600`}>{v}</span> },
+            { title: 'Cost', dataIndex: 'cost', key: 'cost', render: (v: number) => `¥${v}` },
+            ];
+        } else {
+            // LLM & Embedding
+            return [...commonCols,
+            { title: 'prompt_tokens', dataIndex: 'prompt', key: 'prompt', render: (v: number) => <span className="font-mono text-blue-600">{v?.toLocaleString() || 0}</span> },
+            { title: 'completion_tokens', dataIndex: 'completion', key: 'completion', render: (v: number) => <span className="font-mono text-green-600">{v?.toLocaleString() || '-'}</span> },
+            { title: 'total_tokens', dataIndex: 'total', key: 'total', render: (v: number) => <span className="font-mono font-bold text-purple-600">{v?.toLocaleString()} || 0</span> },
+            ];
+        }
     };
 
     return (
         <div className="space-y-6">
             {/* 绑定的API Key列表 */}
-            <CardPro title={<><ApiOutlined className="mr-2 text-tech-blue" />已绑定的 API Key</>}>
+            <CardPro title={<><ApiOutlined className="mr-2 text-tech-blue" />已绑定的 API Key ({inferenceType})</>}>
                 <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700">
-                    💡 以下API Key已绑定到此服务，用户使用这些Key可调用 <code className="bg-blue-100 px-1 rounded">model="{service.name}"</code>。
+                    💡 以下API Key已绑定到此服务。当前推理类型为 <strong>{inferenceType}</strong>，统计指标已自动适配。
                     前往 <a href="/proxy" className="text-tech-blue underline font-medium">API Key管理</a> 创建或管理更多Key。
                 </div>
 
                 {/* Key列表 */}
                 <div className="grid grid-cols-2 gap-4 mb-6">
-                    {mockApiKeyUsageData.map(key => (
+                    {mockData.map(key => (
                         <div
                             key={key.id}
                             onClick={() => setSelectedKey(key.id)}
@@ -1343,8 +1701,8 @@ const ApiKeyManagementPanel: React.FC<{ service: InferenceService }> = ({ servic
                                     <div className="font-mono font-bold text-gray-700">{key.totalCalls.toLocaleString()}</div>
                                 </div>
                                 <div className="bg-gray-50 rounded-lg p-2">
-                                    <div className="text-xs text-gray-400">总Token</div>
-                                    <div className="font-mono font-bold text-tech-blue">{formatTokens(key.usage.totalTokens)}</div>
+                                    <div className="text-xs text-gray-400">{key.metrics.main.label}</div>
+                                    <div className={`font-mono font-bold text-${key.metrics.main.color}-600`}>{key.metrics.main.value}</div>
                                 </div>
                                 <div className="bg-gray-50 rounded-lg p-2">
                                     <div className="text-xs text-gray-400">最后使用</div>
@@ -1369,115 +1727,71 @@ const ApiKeyManagementPanel: React.FC<{ service: InferenceService }> = ({ servic
             {/* 选中Key的详细使用统计 */}
             {selectedKeyData && (
                 <CardPro title={<><DashboardOutlined className="mr-2 text-tech-green" />{selectedKeyData.name} - 使用统计</>}>
-                    {/* Token使用概览 */}
+                    {/* 指标卡片 - 动态 */}
                     <div className="grid grid-cols-4 gap-4 mb-6">
-                        <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
-                            <div className="text-xs text-blue-600 mb-1">Prompt Tokens</div>
-                            <div className="text-2xl font-bold text-blue-700 font-mono">
-                                {formatTokens(selectedKeyData.usage.promptTokens)}
+                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.main.color}-50 to-${selectedKeyData.metrics.main.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.main.color}-200`}>
+                            <div className={`text-xs text-${selectedKeyData.metrics.main.color}-600 mb-1`}>{selectedKeyData.metrics.main.label}</div>
+                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.main.color}-700 font-mono`}>
+                                {selectedKeyData.metrics.main.value}
                             </div>
-                            <div className="text-xs text-blue-500 mt-1">输入消耗</div>
+                            <div className={`text-xs text-${selectedKeyData.metrics.main.color}-500 mt-1`}>{selectedKeyData.metrics.main.unit}</div>
                         </div>
-                        <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 border border-green-200">
-                            <div className="text-xs text-green-600 mb-1">Completion Tokens</div>
-                            <div className="text-2xl font-bold text-green-700 font-mono">
-                                {formatTokens(selectedKeyData.usage.completionTokens)}
+                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub1.color}-50 to-${selectedKeyData.metrics.sub1.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub1.color}-200`}>
+                            <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-600 mb-1`}>{selectedKeyData.metrics.sub1.label}</div>
+                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub1.color}-700 font-mono`}>
+                                {selectedKeyData.metrics.sub1.value}
                             </div>
-                            <div className="text-xs text-green-500 mt-1">输出消耗</div>
+                            <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-500 mt-1`}>{selectedKeyData.metrics.sub1.unit}</div>
                         </div>
-                        <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 border border-purple-200">
-                            <div className="text-xs text-purple-600 mb-1">Total Tokens</div>
-                            <div className="text-2xl font-bold text-purple-700 font-mono">
-                                {formatTokens(selectedKeyData.usage.totalTokens)}
+                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub2.color}-50 to-${selectedKeyData.metrics.sub2.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub2.color}-200`}>
+                            <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-600 mb-1`}>{selectedKeyData.metrics.sub2.label}</div>
+                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub2.color}-700 font-mono`}>
+                                {selectedKeyData.metrics.sub2.value}
                             </div>
-                            <div className="text-xs text-purple-500 mt-1">总计消耗</div>
+                            <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-500 mt-1`}>{selectedKeyData.metrics.sub2.unit}</div>
                         </div>
                         <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 border border-orange-200">
                             <div className="text-xs text-orange-600 mb-1">预估费用</div>
                             <div className="text-2xl font-bold text-orange-700 font-mono">
-                                ¥{(selectedKeyData.usage.totalTokens * 0.00002).toFixed(2)}
+                                {selectedKeyData.metrics.cost.value}
                             </div>
                             <div className="text-xs text-orange-500 mt-1">按量计费</div>
                         </div>
                     </div>
 
-                    {/* 详细信息表格 */}
+                    {/* 详细信息表格 - 动态列 */}
                     <div className="bg-gray-50 rounded-lg p-4 mb-6">
-                        <div className="text-sm font-medium text-gray-700 mb-3">Usage 详情（调用记录）</div>
+                        <div className="text-sm font-medium text-gray-700 mb-3">Usage 详情（最近调用）</div>
                         <Table
                             size="small"
-                            pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (total) => `共 ${total} 条记录` }}
-                            dataSource={[
-                                { key: '1', time: '2023-10-28 15:32:00', requestId: 'req_abc123', prompt: 1256, completion: 892, total: 2148 },
-                                { key: '2', time: '2023-10-28 15:31:45', requestId: 'req_def456', prompt: 2105, completion: 1534, total: 3639 },
-                                { key: '3', time: '2023-10-28 15:31:22', requestId: 'req_ghi789', prompt: 856, completion: 623, total: 1479 },
-                                { key: '4', time: '2023-10-28 15:30:58', requestId: 'req_jkl012', prompt: 1892, completion: 1245, total: 3137 },
-                                { key: '5', time: '2023-10-28 15:30:15', requestId: 'req_mno345', prompt: 3214, completion: 2156, total: 5370 },
-                                { key: '6', time: '2023-10-28 15:29:42', requestId: 'req_pqr678', prompt: 1542, completion: 1023, total: 2565 },
-                                { key: '7', time: '2023-10-28 15:29:08', requestId: 'req_stu901', prompt: 2356, completion: 1678, total: 4034 },
-                                { key: '8', time: '2023-10-28 15:28:35', requestId: 'req_vwx234', prompt: 987, completion: 756, total: 1743 },
-                                { key: '9', time: '2023-10-28 15:28:02', requestId: 'req_yza567', prompt: 1789, completion: 1234, total: 3023 },
-                                { key: '10', time: '2023-10-28 15:27:28', requestId: 'req_bcd890', prompt: 2567, completion: 1890, total: 4457 },
-                                { key: '11', time: '2023-10-28 15:26:55', requestId: 'req_efg123', prompt: 1123, completion: 845, total: 1968 },
-                                { key: '12', time: '2023-10-28 15:26:22', requestId: 'req_hij456', prompt: 3456, completion: 2345, total: 5801 },
-                                { key: '13', time: '2023-10-28 15:25:48', requestId: 'req_klm789', prompt: 2001, completion: 1456, total: 3457 },
-                                { key: '14', time: '2023-10-28 15:25:15', requestId: 'req_nop012', prompt: 1678, completion: 1123, total: 2801 },
-                                { key: '15', time: '2023-10-28 15:24:42', requestId: 'req_qrs345', prompt: 2890, completion: 2012, total: 4902 },
-                            ]}
-                            columns={[
-                                { title: '时间', dataIndex: 'time', key: 'time', width: 160 },
-                                { title: 'Request ID', dataIndex: 'requestId', key: 'requestId', width: 120, render: (v: string) => <code className="text-xs bg-gray-100 px-1 rounded">{v}</code> },
-                                {
-                                    title: 'prompt_tokens',
-                                    dataIndex: 'prompt',
-                                    key: 'prompt',
-                                    render: (v: number) => <span className="font-mono text-blue-600">{v.toLocaleString()}</span>
-                                },
-                                {
-                                    title: 'completion_tokens',
-                                    dataIndex: 'completion',
-                                    key: 'completion',
-                                    render: (v: number) => <span className="font-mono text-green-600">{v.toLocaleString()}</span>
-                                },
-                                {
-                                    title: 'total_tokens',
-                                    dataIndex: 'total',
-                                    key: 'total',
-                                    render: (v: number) => <span className="font-mono font-bold text-purple-600">{v.toLocaleString()}</span>
-                                },
-                            ]}
+                            pagination={{ pageSize: 5 }}
+                            dataSource={selectedKeyData.recentCalls}
+                            columns={getColumns() as any}
+                            rowKey="requestId"
                         />
                     </div>
 
-                    {/* 每日用量趋势 */}
+                    {/* 每日用量趋势 - 动态图表 */}
                     <div>
-                        <div className="text-sm font-medium text-gray-700 mb-3">每日 Token 消耗趋势</div>
+                        <div className="text-sm font-medium text-gray-700 mb-3">每日用量趋势</div>
                         <div className="h-48">
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={selectedKeyData.dailyUsage}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
                                     <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => formatTokens(v)} />
+                                    <YAxis tick={{ fontSize: 11 }} />
                                     <Tooltip />
                                     <Legend />
-                                    <Area
-                                        type="monotone"
-                                        dataKey="prompt"
-                                        name="prompt_tokens"
-                                        stackId="1"
-                                        stroke="#3b82f6"
-                                        fill="#3b82f6"
-                                        fillOpacity={0.6}
-                                    />
-                                    <Area
-                                        type="monotone"
-                                        dataKey="completion"
-                                        name="completion_tokens"
-                                        stackId="1"
-                                        stroke="#22c55e"
-                                        fill="#22c55e"
-                                        fillOpacity={0.6}
-                                    />
+                                    {inferenceType === 'llm' || inferenceType === 'embedding' ? (
+                                        <>
+                                            <Area type="monotone" dataKey="prompt" name="Prompt" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
+                                            <Area type="monotone" dataKey="completion" name="Completion" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.6} />
+                                        </>
+                                    ) : inferenceType === 'image-gen' || inferenceType === 'vision' ? (
+                                        <Area type="monotone" dataKey="images" name="Images" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
+                                    ) : (
+                                        <Area type="monotone" dataKey="seconds" name="Seconds" stroke="#ffc658" fill="#ffc658" fillOpacity={0.6} />
+                                    )}
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
@@ -1493,8 +1807,24 @@ const InferenceDetailPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('versions');
+    // 推理类型状态提升到父组件
+    const [inferenceType, setInferenceType] = useState<string>('llm');
+    const [apiSuffix, setApiSuffix] = useState<string>('/v1/chat/completions');
+    const [modelParameter, setModelParameter] = useState<string>('');
 
     const service = getInferenceService(id || '');
+
+    // 初始化ModelParameter
+    React.useEffect(() => {
+        if (service && !modelParameter) {
+            setModelParameter(service.name);
+        }
+    }, [service]);
+
+    const handleSetInferenceType = (type: string) => {
+        setInferenceType(type);
+        setApiSuffix(getDefaultApiSuffix(type));
+    };
 
     if (!service) {
         return (
@@ -1517,12 +1847,20 @@ const InferenceDetailPage: React.FC = () => {
         {
             key: 'api',
             label: <span><ApiOutlined className="mr-1" />API配置</span>,
-            children: <ApiConfigPanel service={service} />,
+            children: <ApiConfigPanel
+                service={service}
+                inferenceType={inferenceType}
+                setInferenceType={handleSetInferenceType}
+                apiSuffix={apiSuffix}
+                setApiSuffix={setApiSuffix}
+                modelParameter={modelParameter}
+                setModelParameter={setModelParameter}
+            />,
         },
         {
             key: 'apikeys',
             label: <span><SettingOutlined className="mr-1" />API Key</span>,
-            children: <ApiKeyManagementPanel service={service} />,
+            children: <ApiKeyManagementPanel service={service} inferenceType={inferenceType} />,
         },
         {
             key: 'traffic',
@@ -1538,6 +1876,16 @@ const InferenceDetailPage: React.FC = () => {
             key: 'monitoring',
             label: <span><DashboardOutlined className="mr-1" />监控</span>,
             children: <MonitoringPanel service={service} />,
+        },
+        {
+            key: 'example',
+            label: <span><ApiOutlined className="mr-1" />调用示例</span>,
+            children: <CallExamplePanel
+                service={service}
+                inferenceType={inferenceType}
+                apiSuffix={apiSuffix}
+                modelParameter={modelParameter}
+            />,
         },
     ];
 

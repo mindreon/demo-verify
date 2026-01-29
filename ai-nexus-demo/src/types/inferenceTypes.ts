@@ -54,6 +54,7 @@ export interface InferenceService {
     group: string;
     status: 'Healthy' | 'Mixed' | 'Error' | 'Stopped';
     versions: InferenceVersion[];
+    type: InferenceType;
     apiEndpoint: string;
     gatewayConfig: GatewayConfig;
     createdAt: string;
@@ -93,5 +94,74 @@ export interface InferenceHistory {
     tokens?: {
         input: number;
         output: number;
+    };
+}
+
+// ------------------------------------
+// 统计与监控相关类型
+// ------------------------------------
+
+export type InferenceType = 'llm' | 'text' | 'image-gen' | 'image-classification' | 'vision' | 'object-detection' | 'audio' | 'embedding' | 'custom';
+
+export interface UsageMetric {
+    label: string;
+    value: string | number;
+    unit: string;
+    color: string;
+}
+
+// 具体的调用记录类型
+export interface BaseRecentCall {
+    key: string;
+    time: string;
+    requestId: string;
+    cost: number;
+}
+
+export interface LlmRecentCall extends BaseRecentCall {
+    prompt: number;
+    completion: number;
+    total: number;
+}
+
+export interface ImageGenRecentCall extends BaseRecentCall {
+    size: string;
+    n: number;
+}
+
+export interface AudioRecentCall extends BaseRecentCall {
+    duration: string;
+    format: string;
+}
+
+export interface VisionRecentCall extends BaseRecentCall {
+    count: number;
+    resolution: string;
+}
+
+export interface ObjectDetectionRecentCall extends BaseRecentCall {
+    objectsDetected: number;
+    confidence: string;
+}
+
+export type RecentCallItem = LlmRecentCall | ImageGenRecentCall | AudioRecentCall | VisionRecentCall | ObjectDetectionRecentCall;
+
+export interface ApiKeyUsageData {
+    id: string;
+    name: string;
+    description: string;
+    status: 'active' | 'inactive';
+    createdAt: string;
+    lastUsed: string;
+    totalCalls: number;
+    // 不同类型的特定用量统计
+    usage: Record<string, number>;
+    dailyUsage: Record<string, any>[];
+    recentCalls: RecentCallItem[];
+    metrics: {
+        main: UsageMetric;
+        sub1: UsageMetric;
+        sub2: UsageMetric;
+        cost: UsageMetric;
     };
 }

@@ -21,7 +21,470 @@ import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService, getInferenceSessions } from '../data/mockInference';
-import type { InferenceSession, InferenceMessage } from '../types/inferenceTypes';
+import type { InferenceService, InferenceSession, InferenceMessage } from '../types/inferenceTypes';
+
+// ----------------------------------------------------------------------
+// 目标检测 Playground
+// ----------------------------------------------------------------------
+const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ service: _service }) => {
+    const [imageUrl, setImageUrl] = useState<string | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [detections, setDetections] = useState<any[]>([]);
+
+    const handleImageUpload = (info: any) => {
+        const url = URL.createObjectURL(info.file);
+        setImageUrl(url);
+        setDetections([]);
+        // 自动开始分析
+        analyzeImage(url);
+    };
+
+    const analyzeImage = (_url: string) => {
+        setIsAnalyzing(true);
+        // 模拟分析过程
+        setTimeout(() => {
+            const mockDetections = [
+                { label: 'person', score: 0.95, box: [100, 50, 200, 400] }, // x, y, w, h
+                { label: 'bicycle', score: 0.88, box: [300, 200, 150, 150] },
+                { label: 'dog', score: 0.92, box: [50, 300, 100, 100] },
+            ];
+            setDetections(mockDetections);
+            setIsAnalyzing(false);
+            message.success('检测完成');
+        }, 1500);
+    };
+
+    return (
+        <div className="h-full flex flex-col p-6 overflow-y-auto">
+            <div className="max-w-5xl mx-auto w-full space-y-6">
+                {/* 顶部控制栏 */}
+                <div className="flex justify-between items-center">
+                    <h2 className="text-lg font-medium text-gray-800">目标检测 Playground</h2>
+                    <Upload
+                        showUploadList={false}
+                        beforeUpload={() => false}
+                        onChange={handleImageUpload}
+                        accept="image/*"
+                    >
+                        <ButtonPro type="primary" icon={<PictureOutlined />}>
+                            上传图片
+                        </ButtonPro>
+                    </Upload>
+                </div>
+
+                <div className="grid grid-cols-3 gap-6">
+                    {/* 左侧：图片显示区域 */}
+                    <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden">
+                        {imageUrl ? (
+                            <div className="relative">
+                                <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                {/* 渲染检测框 */}
+                                {!isAnalyzing && detections.map((d, i) => (
+                                    <div
+                                        key={i}
+                                        className="absolute border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
+                                        style={{
+                                            left: d.box[0] / 2 + 'px', // 这里只是简单的模拟坐标映射，实际需要根据图片真实尺寸比例缩放
+                                            top: d.box[1] / 2 + 'px',
+                                            width: d.box[2] + 'px',
+                                            height: d.box[3] + 'px',
+                                        }}
+                                    >
+                                        <div className="absolute -top-6 left-0 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded">
+                                            {d.label} {Math.round(d.score * 100)}%
+                                        </div>
+                                    </div>
+                                ))}
+                                {isAnalyzing && (
+                                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                        <Spin tip="正在分析..." size="large" />
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-center text-gray-400">
+                                <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                <div className="text-lg">暂无图片</div>
+                                <div className="text-sm mt-2">请上传需要检测的图片</div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 右侧：结果列表 */}
+                    <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[500px]">
+                        <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                            <CodeOutlined className="text-tech-blue" />
+                            检测结果 ({detections.length})
+                        </h3>
+
+                        <div className="flex-1 overflow-y-auto space-y-3">
+                            {detections.length > 0 ? (
+                                detections.map((d, i) => (
+                                    <div key={i} className="p-3 bg-gray-50 rounded-lg border border-gray-100 text-sm hover:border-red-200 transition-colors">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="font-medium text-gray-800">{d.label}</span>
+                                            <span className="text-red-500 font-mono font-bold">{Math.round(d.score * 100)}%</span>
+                                        </div>
+                                        <div className="text-xs text-gray-500 font-mono">
+                                            Box: [{d.box.join(', ')}]
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-gray-400 text-center py-10 text-sm">
+                                    暂无检测结果
+                                </div>
+                            )}
+                        </div>
+
+                        {/* JSON 结果预览 */}
+                        <div className="mt-4 pt-4 border-t border-gray-100">
+                            <div className="text-xs text-gray-500 mb-2">Raw JSON</div>
+                            <div className="bg-gray-900 text-gray-400 p-3 rounded-lg text-xs font-mono h-32 overflow-y-auto">
+                                {detections.length > 0 ? JSON.stringify(detections, null, 2) : '// No data'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ----------------------------------------------------------------------
+// 图像分类 Playground
+// ----------------------------------------------------------------------
+const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = ({ service: _service }) => {
+    const [imageUrl, setImageUrl] = useState<string | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [classifications, setClassifications] = useState<any[]>([]);
+
+    const handleImageUpload = (info: any) => {
+        const url = URL.createObjectURL(info.file);
+        setImageUrl(url);
+        setClassifications([]);
+        analyzeImage(url);
+    };
+
+    const analyzeImage = (_url: string) => {
+        setIsAnalyzing(true);
+        setTimeout(() => {
+            const mockClassifications = [
+                { label: 'Tabby Cat', score: 0.92 },
+                { label: 'Tiger Cat', score: 0.85 },
+                { label: 'Egyptian Cat', score: 0.15 },
+                { label: 'Remote Control', score: 0.02 },
+            ];
+            setClassifications(mockClassifications);
+            setIsAnalyzing(false);
+            message.success('分类完成');
+        }, 1500);
+    };
+
+    return (
+        <div className="h-full flex flex-col p-6 overflow-y-auto">
+            <div className="max-w-5xl mx-auto w-full space-y-6">
+                <div className="flex justify-between items-center">
+                    <h2 className="text-lg font-medium text-gray-800">图像分类 Playground</h2>
+                    <Upload
+                        showUploadList={false}
+                        beforeUpload={() => false}
+                        onChange={handleImageUpload}
+                        accept="image/*"
+                    >
+                        <ButtonPro type="primary" icon={<PictureOutlined />}>
+                            上传图片
+                        </ButtonPro>
+                    </Upload>
+                </div>
+
+                <div className="grid grid-cols-3 gap-6">
+                    {/* 左侧：图片显示 */}
+                    <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden">
+                        {imageUrl ? (
+                            <div className="relative">
+                                <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                {isAnalyzing && (
+                                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                        <Spin tip="正在分析..." size="large" />
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-center text-gray-400">
+                                <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                <div className="text-lg">暂无图片</div>
+                                <div className="text-sm mt-2">请上传需要分类的图片</div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 右侧：结果列表 */}
+                    <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[500px]">
+                        <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                            <CodeOutlined className="text-tech-blue" />
+                            分类结果 ({classifications.length})
+                        </h3>
+
+                        <div className="flex-1 overflow-y-auto space-y-3">
+                            {classifications.length > 0 ? (
+                                classifications.map((c, i) => (
+                                    <div key={i} className="p-3 bg-gray-50 rounded-lg border border-gray-100 mb-2">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="font-medium text-gray-800">{c.label}</span>
+                                            <span className="text-tech-blue font-mono font-bold">{Math.round(c.score * 100)}%</span>
+                                        </div>
+                                        <div className="w-full bg-gray-200 rounded-full h-1.5 mt-2">
+                                            <div
+                                                className="bg-tech-blue h-1.5 rounded-full transition-all duration-500"
+                                                style={{ width: `${c.score * 100}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-gray-400 text-center py-10 text-sm">
+                                    暂无结果
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="mt-4 pt-4 border-t border-gray-100">
+                            <div className="text-xs text-gray-500 mb-2">Raw JSON</div>
+                            <div className="bg-gray-900 text-gray-400 p-3 rounded-lg text-xs font-mono h-32 overflow-y-auto">
+                                {classifications.length > 0 ? JSON.stringify(classifications, null, 2) : '// No data'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+const ChatPlayground: React.FC<{
+    service: InferenceService;
+    sessions: InferenceSession[];
+    currentSessionId: string | null;
+    messages: InferenceMessage[];
+    onSend: (text: string, images: string[]) => void;
+    onNewSession: () => void;
+    onSelectSession: (s: InferenceSession) => void;
+    onDeleteSession: (id: string) => void;
+    isLoading: boolean;
+    isFullscreen: boolean;
+    onToggleFullscreen: () => void;
+    onExit: () => void;
+}> = ({
+    service, sessions, currentSessionId, messages,
+    onSend, onNewSession, onSelectSession, onDeleteSession,
+    isLoading, isFullscreen, onToggleFullscreen, onExit
+}) => {
+        const messagesEndRef = useRef<HTMLDivElement>(null);
+        const [showHistory, setShowHistory] = useState(true);
+        const [inputText, setInputText] = useState('');
+        const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+        const [mode, setMode] = useState<'chat' | 'completion' | 'image'>('chat');
+        const [selectedVersion, setSelectedVersion] = useState<string>(service.versions[0]?.id || '');
+
+        // Initialize mode based on service type
+        useEffect(() => {
+            if (service.type === 'text') {
+                setMode('completion');
+            } else if (service.type === 'image-gen') {
+                setMode('image');
+            } else {
+                setMode('chat');
+            }
+        }, [service.type]);
+
+        // Auto scroll
+        useEffect(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }, [messages]);
+
+        const handleSend = () => {
+            onSend(inputText, uploadedImages);
+            setInputText('');
+            setUploadedImages([]);
+        };
+
+        const handleImageUpload = (info: any) => {
+            const url = URL.createObjectURL(info.file);
+            setUploadedImages(prev => [...prev, url]);
+        };
+
+        return (
+            <div className={`h-[calc(100vh-180px)] ${isFullscreen ? 'h-screen' : ''} flex`}>
+                {/* 左侧：历史记录 */}
+                {showHistory && (
+                    <div className="w-72 border-r border-gray-200 shrink-0">
+                        <HistorySidebar
+                            sessions={sessions}
+                            currentSessionId={currentSessionId}
+                            onSelect={onSelectSession}
+                            onNew={onNewSession}
+                            onDelete={onDeleteSession}
+                        />
+                    </div>
+                )}
+
+                {/* 右侧：推理面板 */}
+                <div className="flex-1 flex flex-col bg-gray-50">
+                    {/* 顶部工具栏 */}
+                    <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                        <div className="flex items-center gap-4">
+                            <ButtonPro
+                                type="text"
+                                icon={showHistory ? <CloseOutlined /> : <HistoryOutlined />}
+                                onClick={() => setShowHistory(!showHistory)}
+                            >
+                                {showHistory ? '' : '历史'}
+                            </ButtonPro>
+
+                            <div className="h-4 w-px bg-gray-200" />
+
+                            <div className="flex items-center gap-2">
+                                <span className="text-gray-500 text-sm">版本:</span>
+                                <Select
+                                    value={selectedVersion}
+                                    onChange={setSelectedVersion}
+                                    className="w-36"
+                                    size="small"
+                                    options={service.versions.map(v => ({
+                                        value: v.id,
+                                        label: (
+                                            <span className="flex items-center gap-2">
+                                                <Badge status={v.status === 'Running' ? 'success' : 'default'} />
+                                                {v.name}
+                                            </span>
+                                        ),
+                                    }))}
+                                />
+                            </div>
+
+                            <ModeSelector mode={mode} onChange={setMode} />
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <ButtonPro type="text" icon={<SettingOutlined />} />
+                            <ButtonPro
+                                type="text"
+                                icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                                onClick={onToggleFullscreen}
+                            >
+                                {isFullscreen ? '退出全屏' : '全屏'}
+                            </ButtonPro>
+                            {isFullscreen && (
+                                <ButtonPro type="text" onClick={onExit}>
+                                    返回管理
+                                </ButtonPro>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* 消息区域 */}
+                    <div className="flex-1 overflow-y-auto p-6">
+                        {messages.length === 0 ? (
+                            <div className="h-full flex flex-col items-center justify-center text-gray-400">
+                                <RobotOutlined className="text-6xl mb-4 text-gray-300" />
+                                <div className="text-lg font-medium text-gray-500 mb-2">开始对话</div>
+                                <div className="text-sm">向 {service.name} 发送你的第一条消息</div>
+                            </div>
+                        ) : (
+                            <div className="max-w-4xl mx-auto space-y-6">
+                                {messages.map((msg, i) => (
+                                    <MessageBubble key={i} message={msg} />
+                                ))}
+                                {isLoading && (
+                                    <div className="flex gap-3">
+                                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white shrink-0">
+                                            <RobotOutlined />
+                                        </div>
+                                        <div className="bg-white border border-gray-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
+                                            <Spin size="small" />
+                                            <span className="ml-2 text-gray-400">正在思考...</span>
+                                        </div>
+                                    </div>
+                                )}
+                                <div ref={messagesEndRef} />
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 输入区域 */}
+                    <div className="border-t border-gray-200 bg-white p-4 shrink-0">
+                        <div className="max-w-4xl mx-auto">
+                            {/* 已上传图片预览 */}
+                            {uploadedImages.length > 0 && (
+                                <div className="flex gap-2 mb-3 flex-wrap">
+                                    {uploadedImages.map((img, i) => (
+                                        <div key={i} className="relative group">
+                                            <img src={img} alt="" className="w-20 h-20 object-cover rounded-lg border border-gray-200" />
+                                            <button
+                                                className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                                onClick={() => setUploadedImages(prev => prev.filter((_, idx) => idx !== i))}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="flex gap-3 items-end">
+                                {/* 图片上传 */}
+                                <Upload
+                                    showUploadList={false}
+                                    beforeUpload={() => false}
+                                    onChange={handleImageUpload}
+                                    accept="image/*"
+                                >
+                                    <ButtonPro
+                                        type="text"
+                                        icon={<PictureOutlined />}
+                                        className="text-gray-400 hover:text-tech-blue"
+                                    />
+                                </Upload>
+
+                                {/* 输入框 */}
+                                <div className="flex-1 relative">
+                                    <TextArea
+                                        value={inputText}
+                                        onChange={(e) => setInputText(e.target.value)}
+                                        placeholder="输入消息..."
+                                        autoSize={{ minRows: 1, maxRows: 4 }}
+                                        className="pr-12 rounded-xl border-gray-300 focus:border-tech-blue resize-none"
+                                        onPressEnter={(e) => {
+                                            if (!e.shiftKey) {
+                                                e.preventDefault();
+                                                handleSend();
+                                            }
+                                        }}
+                                    />
+                                </div>
+
+                                {/* 发送按钮 */}
+                                <ButtonPro
+                                    type="primary"
+                                    icon={<SendOutlined />}
+                                    onClick={handleSend}
+                                    disabled={!inputText.trim() && uploadedImages.length === 0}
+                                    loading={isLoading}
+                                    className="rounded-xl"
+                                >
+                                    发送
+                                </ButtonPro>
+                            </div>
+
+                            <div className="text-xs text-gray-400 mt-2 text-center">
+                                按 Enter 发送，Shift + Enter 换行
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    };
 
 const { TextArea } = Input;
 
@@ -62,13 +525,13 @@ const MessageBubble: React.FC<{ message: InferenceMessage }> = ({ message }) => 
                     <div className="whitespace-pre-wrap text-sm leading-relaxed">
                         {message.content.split('```').map((part, i) => {
                             if (i % 2 === 1) {
-                                // 代码块
                                 const lines = part.split('\n');
-                                const _lang = lines[0];
+                                const lang = lines[0]; // renamed to remove _ prefix or just use it? Actually it was _lang in original code and flagged.
                                 const code = lines.slice(1).join('\n');
                                 return (
                                     <pre key={i} className={`my-2 p-3 rounded-lg text-xs overflow-x-auto ${isUser ? 'bg-blue-600' : 'bg-gray-900 text-gray-100'
                                         }`}>
+                                        <div className="text-[10px] opacity-50 mb-1">{lang}</div>
                                         <code>{code}</code>
                                     </pre>
                                 );
@@ -187,8 +650,9 @@ const InferencePlaygroundPage: React.FC = () => {
     // 全屏状态
     const [isFullscreen, setIsFullscreen] = useState(false);
 
-    // 推理模式
-    const [mode, setMode] = useState<'chat' | 'completion' | 'image'>('chat');
+    // ----------------------------------------------------------------------
+    // State for Chat Playground
+    // ----------------------------------------------------------------------
 
     // 选中的版本
     const [selectedVersion, setSelectedVersion] = useState<string>('');
@@ -200,18 +664,10 @@ const InferencePlaygroundPage: React.FC = () => {
     // 消息列表
     const [messages, setMessages] = useState<InferenceMessage[]>([]);
 
-    // 输入
-    const [inputText, setInputText] = useState('');
-    const [uploadedImages, setUploadedImages] = useState<string[]>([]);
-
     // 加载状态
     const [isLoading, setIsLoading] = useState(false);
 
-    // 侧边栏
-    const [showHistory, setShowHistory] = useState(true);
 
-    // 滚动容器
-    const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // 获取服务
     const service = getInferenceService(id || '');
@@ -235,9 +691,9 @@ const InferencePlaygroundPage: React.FC = () => {
     }, [service, selectedVersion]);
 
     // 滚动到底部
-    useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+    // useEffect(() => {
+    //     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // }, [messages]);
 
     // 全屏切换
     const toggleFullscreen = () => {
@@ -245,26 +701,24 @@ const InferencePlaygroundPage: React.FC = () => {
     };
 
     // 发送消息
-    const handleSend = async () => {
-        if (!inputText.trim() && uploadedImages.length === 0) return;
+    const handleSend = async (text: string, images: string[]) => {
+        if (!text.trim() && images.length === 0) return;
 
         const userMessage: InferenceMessage = {
             role: 'user',
-            content: inputText,
+            content: text,
             timestamp: new Date().toLocaleString(),
-            images: uploadedImages.length > 0 ? [...uploadedImages] : undefined,
+            images: images.length > 0 ? [...images] : undefined,
         };
 
         setMessages(prev => [...prev, userMessage]);
-        setInputText('');
-        setUploadedImages([]);
         setIsLoading(true);
 
         // 模拟API调用
         setTimeout(() => {
             const assistantMessage: InferenceMessage = {
                 role: 'assistant',
-                content: generateMockResponse(inputText),
+                content: generateMockResponse(text),
                 timestamp: new Date().toLocaleString(),
             };
             setMessages(prev => [...prev, assistantMessage]);
@@ -298,7 +752,7 @@ def hello_world():
         const newSession: InferenceSession = {
             id: `session-${Date.now()}`,
             serviceId: id || '',
-            mode: mode,
+            mode: 'chat',
             title: '新会话',
             messages: [],
             createdAt: new Date().toLocaleString(),
@@ -325,12 +779,7 @@ def hello_world():
         message.success('会话已删除');
     };
 
-    // 图片上传
-    const handleImageUpload = (info: any) => {
-        // 这里模拟上传，实际应该上传到服务器
-        const url = URL.createObjectURL(info.file);
-        setUploadedImages(prev => [...prev, url]);
-    };
+
 
     if (!service) {
         return (
@@ -340,182 +789,40 @@ def hello_world():
         );
     }
 
-    // 全屏模式下的容器样式
+    // ----------------------------------------------------------------------
+    // Main Render
+    // ----------------------------------------------------------------------
+
     const containerClass = isFullscreen
         ? 'fixed inset-0 z-50 bg-gray-100'
         : '';
 
-    const content = (
-        <div className={`h-[calc(100vh-180px)] ${isFullscreen ? 'h-screen' : ''} flex`}>
-            {/* 左侧：历史记录 */}
-            {showHistory && (
-                <div className="w-72 border-r border-gray-200 shrink-0">
-                    <HistorySidebar
-                        sessions={sessions}
-                        currentSessionId={currentSessionId}
-                        onSelect={handleSelectSession}
-                        onNew={handleNewSession}
-                        onDelete={handleDeleteSession}
-                    />
-                </div>
-            )}
+    const renderContent = () => {
+        if (service.type === 'object-detection') {
+            return <ObjectDetectionPlayground service={service} />;
+        }
+        if (service.type === 'image-classification') {
+            return <ImageClassificationPlayground service={service} />;
+        }
+        return (
+            <ChatPlayground
+                service={service}
+                sessions={sessions}
+                currentSessionId={currentSessionId}
+                messages={messages}
+                onSend={handleSend}
+                onNewSession={handleNewSession}
+                onSelectSession={handleSelectSession}
+                onDeleteSession={handleDeleteSession}
+                isLoading={isLoading}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={toggleFullscreen}
+                onExit={() => navigate(`/inference/${id}`)}
+            />
+        );
+    };
 
-            {/* 右侧：推理面板 */}
-            <div className="flex-1 flex flex-col bg-gray-50">
-                {/* 顶部工具栏 */}
-                <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-4">
-                        <ButtonPro
-                            type="text"
-                            icon={showHistory ? <CloseOutlined /> : <HistoryOutlined />}
-                            onClick={() => setShowHistory(!showHistory)}
-                        >
-                            {showHistory ? '' : '历史'}
-                        </ButtonPro>
-
-                        <div className="h-4 w-px bg-gray-200" />
-
-                        <div className="flex items-center gap-2">
-                            <span className="text-gray-500 text-sm">版本:</span>
-                            <Select
-                                value={selectedVersion}
-                                onChange={setSelectedVersion}
-                                className="w-36"
-                                size="small"
-                                options={service.versions.map(v => ({
-                                    value: v.id,
-                                    label: (
-                                        <span className="flex items-center gap-2">
-                                            <Badge status={v.status === 'Running' ? 'success' : 'default'} />
-                                            {v.name}
-                                        </span>
-                                    ),
-                                }))}
-                            />
-                        </div>
-
-                        <ModeSelector mode={mode} onChange={setMode} />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <ButtonPro type="text" icon={<SettingOutlined />} />
-                        <ButtonPro
-                            type="text"
-                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                            onClick={toggleFullscreen}
-                        >
-                            {isFullscreen ? '退出全屏' : '全屏'}
-                        </ButtonPro>
-                        {isFullscreen && (
-                            <ButtonPro type="text" onClick={() => navigate(`/inference/${id}`)}>
-                                返回管理
-                            </ButtonPro>
-                        )}
-                    </div>
-                </div>
-
-                {/* 消息区域 */}
-                <div className="flex-1 overflow-y-auto p-6">
-                    {messages.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center text-gray-400">
-                            <RobotOutlined className="text-6xl mb-4 text-gray-300" />
-                            <div className="text-lg font-medium text-gray-500 mb-2">开始对话</div>
-                            <div className="text-sm">向 {service.name} 发送你的第一条消息</div>
-                        </div>
-                    ) : (
-                        <div className="max-w-4xl mx-auto space-y-6">
-                            {messages.map((msg, i) => (
-                                <MessageBubble key={i} message={msg} />
-                            ))}
-                            {isLoading && (
-                                <div className="flex gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white shrink-0">
-                                        <RobotOutlined />
-                                    </div>
-                                    <div className="bg-white border border-gray-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
-                                        <Spin size="small" />
-                                        <span className="ml-2 text-gray-400">正在思考...</span>
-                                    </div>
-                                </div>
-                            )}
-                            <div ref={messagesEndRef} />
-                        </div>
-                    )}
-                </div>
-
-                {/* 输入区域 */}
-                <div className="border-t border-gray-200 bg-white p-4 shrink-0">
-                    <div className="max-w-4xl mx-auto">
-                        {/* 已上传图片预览 */}
-                        {uploadedImages.length > 0 && (
-                            <div className="flex gap-2 mb-3 flex-wrap">
-                                {uploadedImages.map((img, i) => (
-                                    <div key={i} className="relative group">
-                                        <img src={img} alt="" className="w-20 h-20 object-cover rounded-lg border border-gray-200" />
-                                        <button
-                                            className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs opacity-0 group-hover:opacity-100 transition-opacity"
-                                            onClick={() => setUploadedImages(prev => prev.filter((_, idx) => idx !== i))}
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        <div className="flex gap-3 items-end">
-                            {/* 图片上传 */}
-                            <Upload
-                                showUploadList={false}
-                                beforeUpload={() => false}
-                                onChange={handleImageUpload}
-                                accept="image/*"
-                            >
-                                <ButtonPro
-                                    type="text"
-                                    icon={<PictureOutlined />}
-                                    className="text-gray-400 hover:text-tech-blue"
-                                />
-                            </Upload>
-
-                            {/* 输入框 */}
-                            <div className="flex-1 relative">
-                                <TextArea
-                                    value={inputText}
-                                    onChange={(e) => setInputText(e.target.value)}
-                                    placeholder="输入消息..."
-                                    autoSize={{ minRows: 1, maxRows: 4 }}
-                                    className="pr-12 rounded-xl border-gray-300 focus:border-tech-blue resize-none"
-                                    onPressEnter={(e) => {
-                                        if (!e.shiftKey) {
-                                            e.preventDefault();
-                                            handleSend();
-                                        }
-                                    }}
-                                />
-                            </div>
-
-                            {/* 发送按钮 */}
-                            <ButtonPro
-                                type="primary"
-                                icon={<SendOutlined />}
-                                onClick={handleSend}
-                                disabled={!inputText.trim() && uploadedImages.length === 0}
-                                loading={isLoading}
-                                className="rounded-xl"
-                            >
-                                发送
-                            </ButtonPro>
-                        </div>
-
-                        <div className="text-xs text-gray-400 mt-2 text-center">
-                            按 Enter 发送，Shift + Enter 换行
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+    const content = renderContent();
 
     if (isFullscreen) {
         return <div className={containerClass}>{content}</div>;

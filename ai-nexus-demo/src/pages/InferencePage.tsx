@@ -189,7 +189,7 @@ const InferencePage: React.FC = () => {
             key: 'versions',
             width: 280,
             render: (_: unknown, record: InferenceService) => (
-                <Space size={4} wrap>
+                <div className="flex flex-col items-start gap-1">
                     {record.versions.map(version => (
                         <VersionBadge
                             key={version.id}
@@ -197,7 +197,7 @@ const InferencePage: React.FC = () => {
                             onStartStop={(action) => handleVersionAction(record.id, version.id, action)}
                         />
                     ))}
-                </Space>
+                </div>
             ),
         },
         {

@@ -7,6 +7,7 @@ export const mockInferenceServices: InferenceService[] = [
         name: 'Llama2-Chat-Prod',
         group: 'AIGC-Prod',
         status: 'Healthy',
+        type: 'llm',
         apiEndpoint: 'http://inference.ai-nexus.com/v1/chat/completions',
         gatewayConfig: {
             enabled: true,
@@ -142,6 +143,7 @@ export const mockInferenceServices: InferenceService[] = [
         name: 'Stable-Diffusion-XL',
         group: 'Experimental',
         status: 'Mixed',
+        type: 'image-gen',
         apiEndpoint: 'http://inference.ai-nexus.com/v1/images/generations',
         gatewayConfig: {
             enabled: true,
@@ -184,6 +186,7 @@ export const mockInferenceServices: InferenceService[] = [
         name: 'Qwen2-72B-Instruct',
         group: 'NLP-Team',
         status: 'Healthy',
+        type: 'llm',
         apiEndpoint: 'http://inference.ai-nexus.com/v1/chat/completions/qwen',
         gatewayConfig: {
             enabled: true,
@@ -244,6 +247,48 @@ export const mockInferenceServices: InferenceService[] = [
                 pods: [
                     { name: 'qwen2-canary-0', status: 'Running', ip: '10.244.6.60', createdAt: '2023-11-10 15:05:00' },
                     { name: 'qwen2-canary-1', status: 'Running', ip: '10.244.6.61', createdAt: '2023-11-10 15:05:00' },
+                ],
+            },
+
+        ],
+    },
+    {
+        id: '4',
+        name: 'YOLOv8-Object-Detection',
+        group: 'CV-Team',
+        status: 'Healthy',
+        type: 'object-detection',
+        apiEndpoint: 'http://inference.ai-nexus.com/v1/images/analyze',
+        gatewayConfig: {
+            enabled: true,
+            rateLimit: 150,
+            timeout: 20,
+            authType: 'apiKey',
+        },
+        user: 'cv_engineer',
+        createdAt: '2023-11-05 10:00:00',
+        versions: [
+            {
+                id: 'v4-main',
+                name: '主版本',
+                type: 'main',
+                status: 'Running',
+                trafficWeight: 100,
+                replicas: 2,
+                createdAt: '2023-11-05 10:00:00',
+                config: {
+                    image: 'yolov8:v1.0',
+                    cpu: 4,
+                    memory: 16,
+                    gpu: 1,
+                    acceleratorModel: 'NVIDIA T4',
+                    resourcePoolId: 'pool-gpu-dev',
+                    env: [],
+                    params: [{ key: 'confidence_threshold', value: '0.5' }],
+                },
+                pods: [
+                    { name: 'yolo-main-0', status: 'Running', ip: '10.244.9.90', createdAt: '2023-11-05 10:05:00' },
+                    { name: 'yolo-main-1', status: 'Running', ip: '10.244.9.91', createdAt: '2023-11-05 10:05:00' },
                 ],
             },
         ],
