@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Space, Badge, Dropdown } from 'antd';
-import { PlusOutlined, ReloadOutlined, ExperimentOutlined, DashboardOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, ExperimentOutlined, PlayCircleOutlined, PauseCircleOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
@@ -50,29 +50,8 @@ const finetuneData = [
     },
 ];
 
-// Mock Data for Evaluation Jobs
-// Adapting evaluation data
-const evaluationData = [
-    {
-        key: '1',
-        name: 'Qwen2-Eval-C-Eval',
-        group: 'NLP-Team',
-        status: 'Completed',
-        replicas: 1,
-        image: 'eval-tool:v2',
-        model: 'Qwen2-7b-LoRA-v1', // Base Model
-        dataset: 'c-eval',
-        resources: 'GPU: 1x A100',
-        user: 'admin',
-        createdAt: '2023-10-26 10:00:00',
-        metric: 'Accuracy: 82.3%'
-    },
-    // ...
-];
-
 const FineTunePage: React.FC = () => {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState('finetune');
 
     const renderStatus = (status: string, replicas: number) => {
         let color = 'default';
@@ -207,142 +186,15 @@ const FineTunePage: React.FC = () => {
         },
     ];
 
-    const columnsEvaluation = [
-        {
-            title: '评估任务',
-            dataIndex: 'name',
-            key: 'name',
-            render: (text: string, record: typeof evaluationData[0]) => (
-                <a onClick={() => navigate(`/finetune/${record.key}?type=evaluation`)} className="font-medium text-tech-blue hover:underline cursor-pointer">{text}</a>
-            )
-        },
-        {
-            title: '任务分组',
-            dataIndex: 'group',
-            key: 'group',
-            render: (text: string) => <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded text-xs">{text}</span>
-        },
-        {
-            title: '状态',
-            dataIndex: 'status',
-            key: 'status',
-            render: (status: string, record: any) => renderStatus(status, record.replicas)
-        },
-        {
-            title: '实例数',
-            dataIndex: 'replicas',
-            key: 'replicas',
-            render: (replicas: number, record: any) => {
-                if (!replicas || replicas <= 1) return replicas || 1;
-
-                const details = record.replicaDetail || Array(replicas).fill(record.status || 'Running');
-
-                const items = details.map((status: string, idx: number) => {
-                    let badgeStatus = 'default';
-                    if (status === 'Running' || status === 'Healthy') badgeStatus = 'processing';
-                    else if (status === 'Pending') badgeStatus = 'warning';
-                    else if (status === 'Error' || status === 'Failed') badgeStatus = 'error';
-                    else if (status === 'Completed') badgeStatus = 'success';
-
-                    return {
-                        key: `${idx}`,
-                        label: (
-                            <div className="flex items-center justify-between gap-3 min-w-[120px]">
-                                <span className="font-mono text-gray-600">Worker-{idx}</span>
-                                <Badge status={badgeStatus as any} text={status} />
-                            </div>
-                        )
-                    };
-                });
-
-                return (
-                    <Dropdown menu={{ items }} placement="bottom">
-                        <span className="cursor-pointer font-medium text-tech-blue bg-blue-50 px-2 py-0.5 rounded border border-blue-100 hover:bg-blue-100 transition-colors">
-                            {replicas} ▾
-                        </span>
-                    </Dropdown>
-                );
-            }
-        },
-        { title: '镜像', dataIndex: 'image', key: 'image' },
-        { title: '待评测模型', dataIndex: 'model', key: 'model' },
-        { title: '测试集', dataIndex: 'dataset', key: 'dataset' },
-        { title: '资源', dataIndex: 'resources', key: 'resources' },
-        { title: '创建者', dataIndex: 'user', key: 'user' },
-        { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
-        {
-            title: '操作',
-            key: 'action',
-            render: (_: unknown, record: any) => {
-                const isRunning = record.status === 'Running' || record.status === 'Pending';
-
-                const items = [
-                    {
-                        key: 'delete',
-                        label: '删除',
-                        icon: <DeleteOutlined />,
-                        danger: true,
-                        disabled: isRunning,
-                    },
-                    {
-                        key: 'more',
-                        label: '更多',
-                    }
-                ];
-
-                return (
-                    <Space size="small">
-                        <ButtonPro
-                            type="link"
-                            size="small"
-                            icon={<PlayCircleOutlined />}
-                            className="p-0 text-tech-blue"
-                            disabled={record.status === 'Running'}
-                        >
-                            启动
-                        </ButtonPro>
-                        <ButtonPro
-                            type="link"
-                            size="small"
-                            icon={<PauseCircleOutlined />}
-                            className="p-0 text-gray-500"
-                            disabled={record.status !== 'Running'}
-                        >
-                            停止
-                        </ButtonPro>
-                        <Dropdown menu={{ items }} trigger={['click']}>
-                            <ButtonPro type="text" size="small" icon={<SettingOutlined />} className="p-0 text-gray-500" />
-                        </Dropdown>
-                    </Space>
-                );
-            },
-        },
-    ];
-
     return (
         <PageContainer maxWidth="max-w-full">
             <CardPro
                 className="min-h-[600px] shadow-sm"
                 title={
-                    <div className="flex items-center gap-4">
-                        <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
-                            微调与评估
-                        </span>
-                        <div className="flex bg-gray-100/80 p-1 rounded-lg">
-                            <div
-                                className={`cursor-pointer px-4 py-1 rounded-md text-sm transition-all ${activeTab === 'finetune' ? 'bg-white text-tech-blue font-semibold shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                                onClick={() => setActiveTab('finetune')}
-                            >
-                                <ExperimentOutlined className="mr-2" />微调任务
-                            </div>
-                            <div
-                                className={`cursor-pointer px-4 py-1 rounded-md text-sm transition-all ${activeTab === 'evaluation' ? 'bg-white text-tech-purple font-semibold shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                                onClick={() => setActiveTab('evaluation')}
-                            >
-                                <DashboardOutlined className="mr-2" />评估任务
-                            </div>
-                        </div>
-                    </div>
+                    <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
+                        <ExperimentOutlined className="mr-2 text-tech-blue" />
+                        微调任务
+                    </span>
                 }
                 extra={
                     <Space>
@@ -353,11 +205,7 @@ const FineTunePage: React.FC = () => {
                     </Space>
                 }
             >
-                {activeTab === 'finetune' ? (
-                    <TablePro dataSource={finetuneData} columns={columnsFineTune} pagination={{ pageSize: 10 }} />
-                ) : (
-                    <TablePro dataSource={evaluationData} columns={columnsEvaluation} pagination={{ pageSize: 10 }} />
-                )}
+                <TablePro dataSource={finetuneData} columns={columnsFineTune} pagination={{ pageSize: 10 }} />
             </CardPro>
         </PageContainer>
     );

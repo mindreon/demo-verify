@@ -18,6 +18,7 @@ import CommonConfigPage from './pages/CommonConfigPage';
 import EditConfigPage from './pages/EditConfigPage';
 import JobDetailPage from './pages/JobDetailPage';
 import ComputingResourcePage from './pages/ComputingResourcePage';
+import EvaluationPage from './pages/EvaluationPage';
 
 const App: React.FC = () => {
   return (
@@ -53,6 +54,11 @@ const App: React.FC = () => {
             <Route path="finetune" element={<FineTunePage />} />
             <Route path="finetune/new" element={<CreateFineTunePage />} />
             <Route path="finetune/:id" element={<JobDetailPage />} />
+            <Route path="evaluation" element={<EvaluationPage />} />
+            <Route path="evaluation/:id" element={<JobDetailPage />} />
+            <Route path="compression/:id" element={<JobDetailPage />} />
+            <Route path="deployment/:id" element={<JobDetailPage />} />
+            <Route path="conversion/:id" element={<JobDetailPage />} />
             <Route path="inference" element={<InferencePage />} />
             <Route path="inference/new" element={<CreateInferencePage />} />
             <Route path="models/*" element={<ModelPage />} />

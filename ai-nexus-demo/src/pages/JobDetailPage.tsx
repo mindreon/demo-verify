@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select } from 'antd'; // Added Select
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table } from 'antd'; // Added Select
 import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { Link, useParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
     SettingOutlined,
     FileTextOutlined,
@@ -32,7 +32,7 @@ import { mockResourcePools } from '../data/mockResources';
 const mockJobData: Record<string, {
     id: string;
     name: string;
-    type: 'training' | 'finetune' | 'evaluation' | 'development';
+    type: 'training' | 'finetune' | 'evaluation' | 'development' | 'compression' | 'deployment' | 'conversion';
     status: 'Running' | 'Completed' | 'Failed' | 'Pending' | 'Mixed' | 'Stopped';
     group: string;
     user: string;
@@ -60,6 +60,7 @@ const mockJobData: Record<string, {
     outputs: { key: string; title: string; isLeaf?: boolean; children?: { key: string; title: string; isLeaf: boolean }[] }[];
     metrics: { name: string; value: string | number; trend?: 'up' | 'down' }[];
     lossData?: { epoch: number; loss: number }[];
+    subTasks?: SubTask[];
     instances: {
         name: string;
         role: 'Master' | 'Worker';
@@ -152,6 +153,40 @@ const mockJobData: Record<string, {
             { epoch: 2, loss: 1.876 },
             { epoch: 3, loss: 1.234 },
         ],
+        subTasks: [
+            {
+                id: 'sub-1',
+                name: 'Job-Evaluation-01',
+                type: 'evaluation',
+                status: 'Completed',
+                createdAt: '2026-01-27 15:00:00',
+                inputData: 'epoch-3.safetensors'
+            },
+            {
+                id: 'sub-2',
+                name: 'Model-Compression-01',
+                type: 'compression',
+                status: 'Running',
+                createdAt: '2026-01-28 09:30:00',
+                inputData: 'epoch-3.safetensors'
+            },
+            {
+                id: 'sub-3',
+                name: 'Model-Deployment-Prod',
+                type: 'deployment',
+                status: 'Pending',
+                createdAt: '2026-01-28 10:00:00',
+                inputData: 'compressed-model.bin'
+            },
+            {
+                id: 'sub-4',
+                name: 'Format-Conversion-ONNX',
+                type: 'conversion',
+                status: 'Completed',
+                createdAt: '2026-01-27 18:00:00',
+                inputData: 'epoch-2.safetensors'
+            }
+        ],
         instances: [
             {
                 name: 'job-qwen2-7b-master-0',
@@ -232,6 +267,137 @@ const mockJobData: Record<string, {
                 ports: []
             }
         ]
+    },
+    'sub-1': {
+        id: 'sub-1',
+        name: 'Job-Evaluation-01',
+        type: 'evaluation',
+        status: 'Completed',
+        group: 'NLP-Team',
+        user: 'admin',
+        createdAt: '2026-01-27 15:00:00',
+        startedAt: '2026-01-27 15:02:00',
+        duration: '15m 30s',
+        config: {
+            baseModel: 'Qwen2-7b-LoRA',
+            dataset: 'eval-set-v1',
+            method: 'MMLU',
+            image: 'python:3.9',
+            resourcePoolId: 'pool-cpu',
+            arch: 'amd64',
+            cpu: 4,
+            memory: 16,
+            gpu: 0,
+            replicas: 1,
+            params: [{ key: 'metrics', value: 'accuracy' }],
+            env: []
+        },
+        logs: [],
+        outputs: [
+            { key: 'eval_results.json', title: 'eval_results.json', isLeaf: true },
+        ],
+        metrics: [
+            { name: 'Accuracy', value: '85.4%' },
+            { name: 'F1 Score', value: '0.82' },
+        ],
+        instances: [
+            {
+                name: 'eval-worker-0',
+                role: 'Master',
+                ip: '10.244.5.2',
+                status: 'Completed',
+                resources: { cpu: 2, totalCpu: 4, mem: 4, totalMem: 16, gpu: 0, totalGpu: 0 },
+                logs: ["[System] Evaluation completed successfully."],
+                ports: []
+            }
+        ]
+    },
+    'sub-2': {
+        id: 'sub-2',
+        name: 'Model-Compression-01',
+        type: 'compression' as const,
+        status: 'Running',
+        group: 'NLP-Team',
+        user: 'admin',
+        createdAt: '2026-01-28 09:30:00',
+        startedAt: '2026-01-28 09:32:00',
+        duration: '2h 30m',
+        config: {
+            baseModel: 'Qwen2-7b-LoRA',
+            dataset: '-',
+            method: 'INT8 Quantization',
+            image: 'pytorch:2.1.0-cuda12.1',
+            resourcePoolId: 'pool-gpu-prod',
+            arch: 'amd64',
+            cpu: 8,
+            memory: 32,
+            gpu: 1,
+            replicas: 1,
+            params: [{ key: 'quantization_type', value: 'INT8' }],
+            env: []
+        },
+        logs: [{ time: '09:32:00', level: 'info', message: 'Starting model compression...' }],
+        outputs: [],
+        metrics: [{ name: 'Compression Ratio', value: '4x' }],
+        instances: [{ name: 'compress-worker-0', role: 'Master', ip: '10.244.6.1', status: 'Running', resources: { cpu: 4, totalCpu: 8, mem: 16, totalMem: 32, gpu: 1, totalGpu: 1 }, logs: [], ports: [] }]
+    },
+    'sub-3': {
+        id: 'sub-3',
+        name: 'Model-Deployment-Prod',
+        type: 'deployment' as const,
+        status: 'Pending',
+        group: 'NLP-Team',
+        user: 'admin',
+        createdAt: '2026-01-28 10:00:00',
+        startedAt: '-',
+        duration: '-',
+        config: {
+            baseModel: 'Qwen2-7b-LoRA-Compressed',
+            dataset: '-',
+            method: 'vLLM',
+            image: 'vllm:0.3.0',
+            resourcePoolId: 'pool-gpu-prod',
+            arch: 'amd64',
+            cpu: 16,
+            memory: 64,
+            gpu: 2,
+            replicas: 2,
+            params: [{ key: 'max_batch_size', value: '32' }],
+            env: []
+        },
+        logs: [],
+        outputs: [],
+        metrics: [],
+        instances: []
+    },
+    'sub-4': {
+        id: 'sub-4',
+        name: 'Format-Conversion-ONNX',
+        type: 'conversion' as const,
+        status: 'Completed',
+        group: 'NLP-Team',
+        user: 'admin',
+        createdAt: '2026-01-27 18:00:00',
+        startedAt: '2026-01-27 18:01:00',
+        duration: '5m 20s',
+        config: {
+            baseModel: 'Qwen2-7b-LoRA',
+            dataset: '-',
+            method: 'ONNX Export',
+            image: 'pytorch:2.1.0',
+            resourcePoolId: 'pool-cpu',
+            arch: 'amd64',
+            cpu: 4,
+            memory: 16,
+            gpu: 0,
+            replicas: 1,
+            params: [{ key: 'opset_version', value: '17' }],
+            env: []
+        },
+        logs: [{ time: '18:01:00', level: 'info', message: 'ONNX export completed.' }],
+        outputs: [{ key: 'model.onnx', title: 'model.onnx', isLeaf: true }],
+        metrics: [{ name: 'Model Size', value: '14.2 GB' }],
+        instances: [{ name: 'convert-worker-0', role: 'Master', ip: '10.244.7.1', status: 'Completed', resources: { cpu: 2, totalCpu: 4, mem: 8, totalMem: 16, gpu: 0, totalGpu: 0 }, logs: [], ports: [] }]
     }
 };
 
@@ -395,7 +561,186 @@ const MonitoringPanel = ({ instance }: { instance: any }) => {
 
 
 
+
+// Mock SubTask Interface
+interface SubTask {
+    id: string;
+    name: string;
+    type: string;
+    status: 'Pending' | 'Running' | 'Completed' | 'Failed';
+    createdAt: string;
+    inputData: string;
+}
+
+const SubTaskPanel = ({ job }: { job: any }) => {
+    const navigate = useNavigate();
+    const [subTasks, setSubTasks] = useState<SubTask[]>(job.subTasks || []);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [newTaskName, setNewTaskName] = useState('');
+    const [newTaskType, setNewTaskType] = useState('evaluation');
+
+    // Default input data from job outputs (mock logic: pick first checkpoint or output)
+    const defaultInput = job.outputs?.find((o: any) => o.key === 'checkpoints')?.children?.[0]?.title || 'default-output';
+    const [inputData, setInputData] = useState(defaultInput);
+
+    const handleCreate = () => {
+        const newTask: SubTask = {
+            id: `sub-${Date.now()}`,
+            name: newTaskName || `${newTaskType}-task`,
+            type: newTaskType,
+            status: 'Pending',
+            createdAt: new Date().toLocaleString(),
+            inputData: inputData
+        };
+        setSubTasks([newTask, ...subTasks]);
+        setIsModalOpen(false);
+        setNewTaskName('');
+    };
+
+    const taskTypes = [
+        { label: '评估任务 (Evaluation)', value: 'evaluation' },
+        { label: '模型压缩 (Compression)', value: 'compression' },
+        { label: '模型部署 (Deployment)', value: 'deployment' },
+        { label: '格式转换 (Conversion)', value: 'conversion' },
+    ];
+
+    return (
+        <div className="min-h-[600px] flex flex-col gap-6 animate-fade-in">
+            <CardPro>
+                <div className="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 className="text-lg font-bold text-gray-800">子任务管理</h3>
+                        <p className="text-gray-500 text-sm mt-1">基于当前任务的输出结果创建后续任务 (如评估、压缩、部署等)</p>
+                    </div>
+                    <ButtonPro type="primary" icon={<PlusOutlined />} onClick={() => setIsModalOpen(true)}>
+                        新建子任务
+                    </ButtonPro>
+                </div>
+
+                {subTasks.length === 0 ? (
+                    <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={<span className="text-gray-400">暂无子任务，点击右上角创建</span>}
+                    />
+                ) : (
+                    <Table
+                        dataSource={subTasks}
+                        rowKey="id"
+                        pagination={false}
+                        size="middle"
+                        columns={[
+                            {
+                                title: '任务名称',
+                                dataIndex: 'name',
+                                key: 'name',
+                                render: (text: string, record: SubTask) => (
+                                    <a onClick={() => navigate(`/${record.type}/${record.id}`)} className="font-medium text-tech-blue hover:underline cursor-pointer">
+                                        {text}
+                                    </a>
+                                ),
+                            },
+                            {
+                                title: '类型',
+                                dataIndex: 'type',
+                                key: 'type',
+                                render: (type: string) => {
+                                    const match = taskTypes.find(t => t.value === type);
+                                    return <Tag>{match ? match.label.split(' ')[0] : type}</Tag>;
+                                },
+                            },
+                            {
+                                title: '状态',
+                                dataIndex: 'status',
+                                key: 'status',
+                                render: (status: string) => <Badge status={status === 'Running' ? 'processing' : (status === 'Completed' ? 'success' : 'default')} text={status} />,
+                            },
+                            {
+                                title: '创建时间',
+                                dataIndex: 'createdAt',
+                                key: 'createdAt',
+                            },
+                            {
+                                title: '输入数据',
+                                dataIndex: 'inputData',
+                                key: 'inputData',
+                                render: (text: string) => <span className="font-mono text-xs text-gray-500">{text}</span>,
+                            },
+                            {
+                                title: '操作',
+                                key: 'action',
+                                render: (_: unknown, record: SubTask) => (
+                                    <ButtonPro size="small" type="text" danger disabled={record.status === 'Running'}>
+                                        删除
+                                    </ButtonPro>
+                                ),
+                            },
+                        ]}
+                    />
+                )}
+            </CardPro>
+
+            {/* Create Modal Mock (using absolute div for simplicity instead of full Antd Modal to avoid context issues in preview if any) */}
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white rounded-xl shadow-2xl w-[500px] overflow-hidden">
+                        <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                            <span className="font-bold text-gray-800">新建子任务</span>
+                            <ButtonPro type="text" size="small" icon={<BlockOutlined className="rotate-45" />} onClick={() => setIsModalOpen(false)} />
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">任务类型</label>
+                                <Select
+                                    className="w-full"
+                                    value={newTaskType}
+                                    onChange={setNewTaskType}
+                                    options={taskTypes}
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">任务名称</label>
+                                <input
+                                    type="text"
+                                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:border-blue-500 focus:outline-none transition-colors"
+                                    placeholder="请输入任务名称"
+                                    value={newTaskName}
+                                    onChange={e => setNewTaskName(e.target.value)}
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">输入数据 (源自当前任务)</label>
+                                <div className="flex gap-2">
+                                    <Select
+                                        className="flex-1"
+                                        value={inputData}
+                                        onChange={setInputData}
+                                        options={[
+                                            { label: 'Checkpoints (epoch-3.safetensors)', value: 'epoch-3.safetensors' },
+                                            { label: 'Checkpoints (epoch-2.safetensors)', value: 'epoch-2.safetensors' },
+                                            { label: 'Output Config', value: 'config.json' },
+                                        ]}
+                                    />
+                                </div>
+                                <p className="text-xs text-gray-400 mt-1">系统已自动关联当前任务的输出目录</p>
+                            </div>
+
+                        </div>
+                        <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
+                            <ButtonPro onClick={() => setIsModalOpen(false)}>取消</ButtonPro>
+                            <ButtonPro type="primary" onClick={handleCreate}>立即创建</ButtonPro>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+
 const JobDetailPage: React.FC = () => {
+
 
     const { id } = useParams<{ id: string }>();
     const location = useLocation();
@@ -404,8 +749,13 @@ const JobDetailPage: React.FC = () => {
     const isDevelopment = location.pathname.startsWith('/development');
 
     const isFineTune = location.pathname.startsWith('/finetune');
+    const isEvaluation = location.pathname.startsWith('/evaluation');
+    const isCompression = location.pathname.startsWith('/compression');
 
-    const type = isDevelopment ? 'development' : (isFineTune ? 'finetune' : 'training');
+    const type = isDevelopment ? 'development' :
+        (isFineTune ? 'finetune' :
+            (isEvaluation ? 'evaluation' :
+                (isCompression ? 'compression' : 'training')));
 
     const [activeTab, setActiveTab] = useState('instances');
     const [detailView, setDetailView] = useState('connection');
@@ -430,8 +780,9 @@ const JobDetailPage: React.FC = () => {
     const typeConfig = {
         training: { path: '/training', label: '训练任务', title: '训练与评估' },
         finetune: { path: '/finetune', label: '微调任务', title: '微调与评估' },
-        evaluation: { path: '/finetune', label: '评估任务', title: '微调与评估' },
+        evaluation: { path: '/evaluation', label: '评估任务', title: '微调与评估' },
         development: { path: '/development', label: '开发环境', title: '开发环境' },
+        compression: { path: '/compression', label: '模型压缩', title: '模型压缩' },
     };
     const config = typeConfig[type as keyof typeof typeConfig] || typeConfig.training;
 
@@ -821,7 +1172,6 @@ const JobDetailPage: React.FC = () => {
                 </div>
             ),
         },
-
         {
             key: 'outputs',
             label: <span><FolderOutlined className="mr-1" />输出文件</span>,
@@ -847,6 +1197,11 @@ const JobDetailPage: React.FC = () => {
                 </CardPro>
             ),
         },
+        ...((type === 'training' || type === 'finetune') ? [{
+            key: 'subtasks',
+            label: <span><AppstoreAddOutlined className="mr-1" />子任务</span>,
+            children: <SubTaskPanel job={job} />,
+        }] : []),
         {
             key: 'metrics',
             label: <span><LineChartOutlined className="mr-1" />指标数据 (Aim)</span>,

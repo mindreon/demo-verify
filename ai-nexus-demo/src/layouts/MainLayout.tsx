@@ -37,7 +37,8 @@ function getItem(
 const items: MenuItem[] = [
     getItem('开发环境', '/development', <CodeOutlined />),
     getItem('训练', '/training', <ExperimentOutlined />),
-    getItem('微调/评估', '/finetune', <ExperimentOutlined />),
+    getItem('微调', '/finetune', <ExperimentOutlined />),
+    getItem('评估', '/evaluation', <ExperimentOutlined />),
     getItem('推理', '/inference', <RocketOutlined />),
     getItem('模型仓库', '/models', <AppstoreAddOutlined />),
     getItem('数据集', '/datasets', <DatabaseOutlined />),
