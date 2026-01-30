@@ -9,8 +9,8 @@ ARG SUBPATH=""
 # 复制依赖文件
 COPY package.json pnpm-lock.yaml ./
 
-# 安装 pnpm 并安装依赖
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
+# 安装 pnpm 并安装依赖（允许锁文件更新以避免构建期依赖不一致）
+RUN npm install -g pnpm && pnpm install --no-frozen-lockfile
 
 # 复制源码
 COPY . .
@@ -36,4 +36,3 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 EXPOSE 5273
 
 CMD ["nginx", "-g", "daemon off;"]
-
