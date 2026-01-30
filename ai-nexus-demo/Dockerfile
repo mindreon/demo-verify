@@ -16,7 +16,7 @@ RUN npm install -g pnpm && pnpm install --no-frozen-lockfile
 COPY . .
 
 # 构建（传入 base 路径）
-RUN VITE_BASE_PATH=${SUBPATH} pnpm build
+RUN VITE_BASE_PATH="${SUBPATH}" pnpm build
 
 # 运行阶段
 FROM nginx:alpine
