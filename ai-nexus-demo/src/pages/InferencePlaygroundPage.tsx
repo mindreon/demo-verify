@@ -40,6 +40,8 @@ interface PlaygroundHeaderProps {
     showHistoryToggle?: boolean;
     showHistory?: boolean;
     onToggleHistory?: () => void;
+    isFullscreen?: boolean;
+    onToggleFullscreen?: () => void;
 }
 
 const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
@@ -52,6 +54,8 @@ const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
     showHistoryToggle,
     showHistory,
     onToggleHistory,
+    isFullscreen,
+    onToggleFullscreen,
 }) => {
     return (
         <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0 shadow-sm z-10">
@@ -129,10 +133,7 @@ const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
 // ----------------------------------------------------------------------
 const ObjectDetectionPlayground: React.FC<{
     service: InferenceService;
-    isFullscreen: boolean;
-    onToggleFullscreen: () => void;
-    onExit: () => void;
-}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
+}> = ({ service }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [detections, setDetections] = useState<any[]>([]);
@@ -165,7 +166,7 @@ const ObjectDetectionPlayground: React.FC<{
     };
 
     return (
-        <div className={`h-full flex flex-col bg-gray-50 ${isFullscreen ? 'h-screen' : ''}`}>
+        <div className="h-full flex flex-col bg-gray-50">
             <PlaygroundHeader
                 service={service}
                 selectedVersion={selectedVersion}
@@ -186,18 +187,6 @@ const ObjectDetectionPlayground: React.FC<{
                         </Upload>
                         <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
                         <ButtonPro type="text" icon={<SettingOutlined />} />
-                        <ButtonPro
-                            type="text"
-                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                            onClick={onToggleFullscreen}
-                        >
-                            {isFullscreen ? '退出全屏' : '全屏'}
-                        </ButtonPro>
-                        {isFullscreen && (
-                            <ButtonPro type="text" onClick={onExit}>
-                                返回管理
-                            </ButtonPro>
-                        )}
                     </>
                 }
             />
@@ -281,10 +270,7 @@ const ObjectDetectionPlayground: React.FC<{
 // ----------------------------------------------------------------------
 const ImageClassificationPlayground: React.FC<{
     service: InferenceService;
-    isFullscreen: boolean;
-    onToggleFullscreen: () => void;
-    onExit: () => void;
-}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
+}> = ({ service }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [classifications, setClassifications] = useState<any[]>([]);
@@ -316,7 +302,7 @@ const ImageClassificationPlayground: React.FC<{
     };
 
     return (
-        <div className={`h-full flex flex-col bg-gray-50 ${isFullscreen ? 'h-screen' : ''}`}>
+        <div className="h-full flex flex-col bg-gray-50">
             <PlaygroundHeader
                 service={service}
                 selectedVersion={selectedVersion}
@@ -337,18 +323,6 @@ const ImageClassificationPlayground: React.FC<{
                         </Upload>
                         <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
                         <ButtonPro type="text" icon={<SettingOutlined />} />
-                        <ButtonPro
-                            type="text"
-                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                            onClick={onToggleFullscreen}
-                        >
-                            {isFullscreen ? '退出全屏' : '全屏'}
-                        </ButtonPro>
-                        {isFullscreen && (
-                            <ButtonPro type="text" onClick={onExit}>
-                                返回管理
-                            </ButtonPro>
-                        )}
                     </>
                 }
             />
@@ -413,32 +387,19 @@ const ChatPlayground: React.FC<{
     onSelectSession: (s: InferenceSession) => void;
     onDeleteSession: (id: string) => void;
     isLoading: boolean;
-    isFullscreen: boolean;
-    onToggleFullscreen: () => void;
-    onExit: () => void;
+    isFullscreen?: boolean;
+    onToggleFullscreen?: () => void;
 }> = ({
     service, sessions, currentSessionId, messages,
     onSend, onNewSession, onSelectSession, onDeleteSession,
-    isLoading, isFullscreen, onToggleFullscreen, onExit
+    isLoading, isFullscreen, onToggleFullscreen
 }) => {
         const messagesEndRef = useRef<HTMLDivElement>(null);
         const [showHistory, setShowHistory] = useState(true);
         const [inputText, setInputText] = useState('');
         const [uploadedImages, setUploadedImages] = useState<string[]>([]);
-        const [mode, setMode] = useState<'chat' | 'completion' | 'image'>('chat');
         const [selectedVersion, setSelectedVersion] = useState<string>('default');
         const [authType, setAuthType] = useState('apiKey');
-
-        // Initialize mode based on service type
-        useEffect(() => {
-            if (service.type === 'text') {
-                setMode('completion');
-            } else if (service.type === 'image-gen') {
-                setMode('image');
-            } else {
-                setMode('chat');
-            }
-        }, [service.type]);
 
         // Auto scroll
         useEffect(() => {
@@ -457,7 +418,7 @@ const ChatPlayground: React.FC<{
         };
 
         return (
-            <div className={`h-[calc(100vh-180px)] ${isFullscreen ? 'h-screen' : ''} flex`}>
+            <div className={`h-full flex ${isFullscreen ? 'fixed inset-0 z-50 bg-white' : ''}`}>
                 {/* 左侧：历史记录 */}
                 {showHistory && (
                     <div className="w-72 border-r border-gray-200 shrink-0">
@@ -484,19 +445,15 @@ const ChatPlayground: React.FC<{
                         onToggleHistory={() => setShowHistory(!showHistory)}
                         extra={
                             <>
-                                <ModeSelector mode={mode} onChange={setMode} />
                                 <div className="h-4 w-px bg-gray-200 mx-2" />
                                 <ButtonPro type="text" icon={<SettingOutlined />} />
-                                <ButtonPro
-                                    type="text"
-                                    icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                                    onClick={onToggleFullscreen}
-                                >
-                                    {isFullscreen ? '退出全屏' : '全屏'}
-                                </ButtonPro>
-                                {isFullscreen && (
-                                    <ButtonPro type="text" onClick={onExit}>
-                                        返回管理
+                                {onToggleFullscreen && (
+                                    <ButtonPro
+                                        type="text"
+                                        icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                                        onClick={onToggleFullscreen}
+                                    >
+                                        {isFullscreen ? '退出全屏' : '全屏'}
                                     </ButtonPro>
                                 )}
                             </>
@@ -504,7 +461,7 @@ const ChatPlayground: React.FC<{
                     />
 
                     {/* 消息区域 */}
-                    <div className="flex-1 overflow-y-auto p-6">
+                    <div className={`flex-1 p-6 ${isFullscreen ? 'overflow-y-auto' : ''}`}>
                         {messages.length === 0 ? (
                             <div className="h-full flex flex-col items-center justify-center text-gray-400">
                                 <RobotOutlined className="text-6xl mb-4 text-gray-300" />
@@ -520,7 +477,7 @@ const ChatPlayground: React.FC<{
                                 </div>
                             </div>
                         ) : (
-                            <div className="max-w-4xl mx-auto space-y-6">
+                            <div className="max-w-4xl mx-auto space-y-4">
                                 {messages.map((msg, i) => (
                                     <MessageBubble key={i} message={msg} />
                                 ))}
@@ -541,7 +498,7 @@ const ChatPlayground: React.FC<{
                     </div>
 
                     {/* 输入区域 */}
-                    <div className="border-t border-gray-200 bg-white p-4 shrink-0">
+                    <div className={`border-t border-gray-200 bg-white p-4 shrink-0 ${!isFullscreen ? 'sticky bottom-0 z-10' : ''}`}>
                         <div className="max-w-4xl mx-auto">
                             {/* 已上传图片预览 */}
                             {uploadedImages.length > 0 && (
@@ -631,7 +588,7 @@ const MessageBubble: React.FC<{ message: InferenceMessage }> = ({ message }) => 
 
             {/* 消息内容 */}
             <div className={`max-w-[70%] ${isUser ? 'text-right' : ''}`}>
-                <div className={`rounded-2xl px-4 py-3 ${isUser
+                <div className={`rounded-2xl px-3 py-2 ${isUser
                     ? 'bg-tech-blue text-white rounded-tr-sm'
                     : 'bg-white border border-gray-200 text-gray-800 rounded-tl-sm shadow-sm'
                     }`}>
@@ -651,7 +608,7 @@ const MessageBubble: React.FC<{ message: InferenceMessage }> = ({ message }) => 
                     )}
 
                     {/* 文本内容 - 支持代码块渲染 */}
-                    <div className="whitespace-pre-wrap text-sm leading-relaxed">
+                    <div className="whitespace-pre-wrap text-sm leading-normal">
                         {message.content.split('```').map((part, i) => {
                             if (i % 2 === 1) {
                                 const lines = part.split('\n');
@@ -742,6 +699,8 @@ const HistorySidebar: React.FC<{
 };
 
 // 推理模式选择
+// ModeSelector removed as it's no longer used
+/*
 const ModeSelector: React.FC<{
     mode: 'chat' | 'completion' | 'image';
     onChange: (mode: 'chat' | 'completion' | 'image') => void;
@@ -770,16 +729,14 @@ const ModeSelector: React.FC<{
         </div>
     );
 };
+*/
 
 // ----------------------------------------------------------------------
 // 自定义HTTP调试 Playground
 // ----------------------------------------------------------------------
 const CustomInferencePlayground: React.FC<{
     service: InferenceService;
-    isFullscreen: boolean;
-    onToggleFullscreen: () => void;
-    onExit: () => void;
-}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
+}> = ({ service }) => {
     const [contentType, setContentType] = useState('application/json');
     const [inputContent, setInputContent] = useState('{\n  "key": "value"\n}');
     const [responseContent, setResponseContent] = useState('');
@@ -853,7 +810,7 @@ const CustomInferencePlayground: React.FC<{
     };
 
     return (
-        <div className={`h-full flex flex-col bg-gray-100 text-gray-900 ${isFullscreen ? 'h-screen' : ''}`}>
+        <div className="h-full flex flex-col bg-gray-100 text-gray-900">
             <PlaygroundHeader
                 service={service}
                 selectedVersion={selectedVersion}
@@ -864,18 +821,6 @@ const CustomInferencePlayground: React.FC<{
                     <>
                         <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
                         <ButtonPro type="text" icon={<SettingOutlined />} />
-                        <ButtonPro
-                            type="text"
-                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                            onClick={onToggleFullscreen}
-                        >
-                            {isFullscreen ? '退出全屏' : '全屏'}
-                        </ButtonPro>
-                        {isFullscreen && (
-                            <ButtonPro type="text" onClick={onExit}>
-                                返回管理
-                            </ButtonPro>
-                        )}
                     </>
                 }
             />
@@ -1130,28 +1075,24 @@ def hello_world():
     // Main Render
     // ----------------------------------------------------------------------
 
-    const containerClass = isFullscreen
-        ? 'fixed inset-0 z-50 bg-gray-100'
-        : '';
+
 
     const renderContent = () => {
-        const commonProps = {
-            service,
-            isFullscreen,
-            onToggleFullscreen: toggleFullscreen,
-            onExit: () => navigate(`/inference/${id}`),
-        };
-
         if (service.type === 'object-detection') {
-            return <ObjectDetectionPlayground {...commonProps} />;
+            return <ObjectDetectionPlayground service={service} />;
         }
         if (service.type === 'image-classification') {
-            return <ImageClassificationPlayground {...commonProps} />;
+            return <ImageClassificationPlayground service={service} />;
         }
         if (service.type === 'custom') {
-            return <CustomInferencePlayground {...commonProps} />;
+            return <CustomInferencePlayground service={service} />;
         }
-        return (
+        return null;
+    };
+
+    // Chat/Text services handled specially (No Tabs, Separate Fullscreen Logic)
+    if (service.type === 'text' || service.type === 'llm' || service.type === 'image-gen') {
+        const ChatComponent = (
             <ChatPlayground
                 service={service}
                 sessions={sessions}
@@ -1164,32 +1105,60 @@ def hello_world():
                 isLoading={isLoading}
                 isFullscreen={isFullscreen}
                 onToggleFullscreen={toggleFullscreen}
-                onExit={() => navigate(`/inference/${id}`)}
             />
         );
-    };
 
-    const playgroundContent = renderContent();
+        return (
+            <PageContainer>
+                {ChatComponent}
+            </PageContainer>
+        );
+    }
+
+    const containerStyle = isFullscreen ? { height: 'calc(100vh - 46px)' } : { height: 'calc(100vh - 280px)' };
 
     const items = [
         {
             key: 'playground',
             label: '在线推理',
-            children: <div className={isFullscreen ? 'h-screen bg-gray-100' : 'h-[calc(100vh-280px)]'}>{playgroundContent}</div>,
+            children: <div style={containerStyle}>{renderContent()}</div>,
         },
         {
             key: 'data',
             label: '推理数据',
-            children: <div className="p-4"><InferenceResultsPanel serviceId={id} /></div>,
+            children: <div style={containerStyle} className="p-4"><InferenceResultsPanel serviceId={id} /></div>,
         },
     ];
 
     if (isFullscreen) {
-        return <div className={containerClass}>{playgroundContent}</div>;
+        return (
+            <div className="fixed inset-0 z-50 bg-white flex flex-col">
+                <Tabs
+                    items={items}
+                    type="card"
+                    className="tabs-pro flex-1"
+                    tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}
+                    tabBarExtraContent={
+                        <div className="flex items-center gap-2">
+                            <ButtonPro
+                                type="text"
+                                icon={<CompressOutlined />}
+                                onClick={toggleFullscreen}
+                            >
+                                退出全屏
+                            </ButtonPro>
+                            <ButtonPro type="text" onClick={() => navigate(`/inference/${id}`)}>
+                                返回管理
+                            </ButtonPro>
+                        </div>
+                    }
+                />
+            </div>
+        );
     }
 
     return (
-        <PageContainer maxWidth="max-w-full">
+        <PageContainer>
             <Breadcrumb
                 items={[
                     { title: <Link to="/inference">推理服务</Link> },
@@ -1199,9 +1168,25 @@ def hello_world():
                 className="mb-4"
             />
 
-            <CardPro className="shadow-sm overflow-hidden p-0">
-                <Tabs items={items} type="card" className="tabs-pro" tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }} />
-            </CardPro>
+            <div className="h-[calc(100vh-280px)] flex flex-col bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+                <Tabs
+                    items={items}
+                    type="card"
+                    className="tabs-pro flex-1"
+                    tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}
+                    tabBarExtraContent={
+                        <div className="flex items-center gap-2">
+                            <ButtonPro
+                                type="text"
+                                icon={<ExpandOutlined />}
+                                onClick={toggleFullscreen}
+                            >
+                                全屏
+                            </ButtonPro>
+                        </div>
+                    }
+                />
+            </div>
         </PageContainer>
     );
 };

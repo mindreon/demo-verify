@@ -59,7 +59,7 @@ const MainLayout: React.FC = () => {
                 trigger={null}
                 collapsible
                 collapsed={collapsed}
-                width={260}
+                width={220}
                 className="!bg-white/70 !backdrop-blur-md !border-r !border-white/20 shadow-sm fixed left-0 top-0 bottom-0 z-50"
                 style={{ background: 'rgba(255,255,255,0.7)' }} // Fallback/Overwrite
             >
@@ -81,7 +81,7 @@ const MainLayout: React.FC = () => {
             </Sider>
 
             {/* Main Content Area */}
-            <Layout className={clsx("transition-all duration-300 bg-transparent flex flex-col overflow-x-hidden", collapsed ? "ml-[80px] max-w-[calc(100vw-80px)]" : "ml-[260px] max-w-[calc(100vw-260px)]")}>
+            <Layout className={clsx("transition-all duration-300 bg-transparent flex flex-col overflow-x-hidden", collapsed ? "ml-[80px] max-w-[calc(100vw-80px)]" : "ml-[220px] max-w-[calc(100vw-220px)]")}>
                 {/* Transparent Header */}
                 <div className="h-16 sticky top-0 z-40 px-6 flex items-center justify-between bg-white/50 backdrop-blur-sm border-b border-gray-100/30">
                     <div className="text-lg cursor-pointer hover:text-tech-blue transition-colors" onClick={() => setCollapsed(!collapsed)}>
