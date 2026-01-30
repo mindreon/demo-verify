@@ -128,6 +128,85 @@ const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
 };
 
 
+
+// ----------------------------------------------------------------------
+// Generic History Sidebar for Non-Chat
+// ----------------------------------------------------------------------
+
+interface InferenceHistoryItem {
+    id: string; // request_id
+    timestamp: string;
+    input: any; // Image URL or Text Input
+    output: any; // Detections, Classifications, or JSON response
+    type: 'object-detection' | 'image-classification' | 'custom';
+}
+
+const GenericHistorySidebar: React.FC<{
+    items: InferenceHistoryItem[];
+    selectedId: string | null;
+    onSelect: (item: InferenceHistoryItem) => void;
+    onNew: () => void;
+    onDelete: (id: string) => void;
+}> = ({ items, selectedId, onSelect, onNew, onDelete }) => {
+    return (
+        <div className="h-full flex flex-col bg-gray-50">
+            <div className="p-4 border-b border-gray-200">
+                <ButtonPro type="primary" icon={<PlusOutlined />} className="w-full" onClick={onNew}>
+                    新建会话
+                </ButtonPro>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
+                {items.length === 0 ? (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无历史会话" />
+                ) : (
+                    <div className="space-y-1">
+                        {items.map((item, index) => {
+                            const count = Array.isArray(item.output) ? item.output.length : 1;
+                            return (
+                            <div
+                                key={item.id}
+                                className={`p-3 rounded-lg cursor-pointer group transition-all ${selectedId === item.id
+                                    ? 'bg-blue-100 border border-blue-300'
+                                    : 'bg-white border border-transparent hover:border-gray-200 hover:shadow-sm'
+                                    }`}
+                                onClick={() => onSelect(item)}
+                            >
+                                <div className="flex justify-between items-start">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="font-medium text-gray-800 truncate text-sm">
+                                            会话 {items.length - index}
+                                        </div>
+                                        <div className="text-xs text-gray-400 mt-1">
+                                            {count} 条消息
+                                        </div>
+                                    </div>
+                                    <Tooltip title="删除">
+                                        <ButtonPro
+                                            type="text"
+                                            size="small"
+                                            icon={<DeleteOutlined />}
+                                            className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onDelete(item.id);
+                                            }}
+                                        />
+                                    </Tooltip>
+                                </div>
+                                <div className="text-xs text-gray-400 mt-1">
+                                    {item.timestamp}
+                                </div>
+                            </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
 // ----------------------------------------------------------------------
 // 目标检测 Playground
 // ----------------------------------------------------------------------
@@ -137,6 +216,11 @@ const ObjectDetectionPlayground: React.FC<{
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [detections, setDetections] = useState<any[]>([]);
+    const [showHistory, setShowHistory] = useState(true);
+
+    // History State
+    const [history, setHistory] = useState<InferenceHistoryItem[]>([]);
+    const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
 
     // Config State
     const [selectedVersion, setSelectedVersion] = useState('default');
@@ -144,13 +228,12 @@ const ObjectDetectionPlayground: React.FC<{
 
     const handleImageUpload = (info: any) => {
         const url = URL.createObjectURL(info.file);
-        setImageUrl(url);
-        setDetections([]);
-        // 自动开始分析
         analyzeImage(url);
     };
 
     const analyzeImage = (_url: string) => {
+        setImageUrl(_url);
+        setDetections([]);
         setIsAnalyzing(true);
         // 模拟分析过程
         setTimeout(() => {
@@ -162,100 +245,152 @@ const ObjectDetectionPlayground: React.FC<{
             setDetections(mockDetections);
             setIsAnalyzing(false);
             message.success('检测完成');
+
+            // Add to History
+            const newId = `req-${Date.now()}`;
+            const newItem: InferenceHistoryItem = {
+                id: newId,
+                timestamp: new Date().toLocaleTimeString(),
+                input: _url,
+                output: mockDetections,
+                type: 'object-detection'
+            };
+            setHistory(prev => [newItem, ...prev]);
+            setCurrentHistoryId(newId);
         }, 1500);
     };
 
+    const handleSelectHistory = (item: InferenceHistoryItem) => {
+        setCurrentHistoryId(item.id);
+        setImageUrl(item.input);
+        setDetections(item.output);
+    };
+
+    const handleDeleteHistory = (id: string) => {
+        setHistory(prev => prev.filter(i => i.id !== id));
+        if (currentHistoryId === id) {
+            setCurrentHistoryId(null);
+            setImageUrl(null);
+            setDetections([]);
+        }
+    };
+
+    const handleNewSession = () => {
+        setCurrentHistoryId(null);
+        setImageUrl(null);
+        setDetections([]);
+        setIsAnalyzing(false);
+    };
+
     return (
-        <div className="h-full flex flex-col bg-gray-50">
-            <PlaygroundHeader
-                service={service}
-                selectedVersion={selectedVersion}
-                onVersionChange={setSelectedVersion}
-                authType={authType}
-                onAuthTypeChange={setAuthType}
-                extra={
-                    <>
-                        <Upload
-                            showUploadList={false}
-                            beforeUpload={() => false}
-                            onChange={handleImageUpload}
-                            accept="image/*"
-                        >
-                            <ButtonPro type="primary" icon={<PictureOutlined />}>
-                                上传图片
-                            </ButtonPro>
-                        </Upload>
-                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
-                        <ButtonPro type="text" icon={<SettingOutlined />} />
-                    </>
-                }
-            />
+        <div className="h-full flex overflow-hidden">
+            {/* 左侧：历史记录 */}
+            {showHistory && (
+                <div className="w-72 border-r border-gray-200 shrink-0 flex flex-col overflow-hidden">
+                    <GenericHistorySidebar
+                        items={history}
+                        selectedId={currentHistoryId}
+                        onSelect={handleSelectHistory}
+                        onNew={handleNewSession}
+                        onDelete={handleDeleteHistory}
+                    />
+                </div>
+            )}
 
-            <div className="flex-1 overflow-y-auto p-6">
-                <div className="max-w-6xl mx-auto w-full space-y-6">
-                    <div className="flex flex-col gap-6">
-                        {/* 上方：图片显示区域 */}
-                        <div className="bg-gray-100 rounded-xl border border-gray-200 min-h-[420px] flex items-center justify-center relative overflow-hidden shadow-inner">
-                            {imageUrl ? (
-                                <div className="relative">
-                                    <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
-                                    {/* 渲染检测框 */}
-                                    {!isAnalyzing && detections.map((d, i) => (
-                                        <div
-                                            key={i}
-                                            className="absolute border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
-                                            style={{
-                                                left: d.box[0] / 2 + 'px', // 这里只是简单的模拟坐标映射，实际需要根据图片真实尺寸比例缩放
-                                                top: d.box[1] / 2 + 'px',
-                                                width: d.box[2] + 'px',
-                                                height: d.box[3] + 'px',
-                                            }}
-                                        >
-                                            <div className="absolute -top-6 left-0 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded shadow-sm">
-                                                {d.label} {Math.round(d.score * 100)}%
+            <div className="flex-1 flex flex-col bg-gray-50 h-full overflow-hidden">
+                <PlaygroundHeader
+                    service={service}
+                    selectedVersion={selectedVersion}
+                    onVersionChange={setSelectedVersion}
+                    authType={authType}
+                    onAuthTypeChange={setAuthType}
+                    showHistoryToggle={true}
+                    showHistory={showHistory}
+                    onToggleHistory={() => setShowHistory(!showHistory)}
+                    extra={
+                        <>
+                            <Upload
+                                showUploadList={false}
+                                beforeUpload={() => false}
+                                onChange={handleImageUpload}
+                                accept="image/*"
+                            >
+                                <ButtonPro type="primary" icon={<PictureOutlined />}>
+                                    上传图片
+                                </ButtonPro>
+                            </Upload>
+                            <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                            <ButtonPro type="text" icon={<SettingOutlined />} />
+                        </>
+                    }
+                />
+
+                <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                    <div className="max-w-6xl mx-auto w-full space-y-6">
+                        <div className="flex flex-col gap-6">
+                            {/* 上方：图片显示区域 */}
+                            <div className="bg-gray-100 rounded-xl border border-gray-200 min-h-[360px] flex items-center justify-center relative overflow-hidden shadow-inner">
+                                {imageUrl ? (
+                                    <div className="relative">
+                                        <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                        {/* 渲染检测框 */}
+                                        {!isAnalyzing && detections.map((d, i) => (
+                                            <div
+                                                key={i}
+                                                className="absolute border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
+                                                style={{
+                                                    left: d.box[0] / 2 + 'px', // 这里只是简单的模拟坐标映射，实际需要根据图片真实尺寸比例缩放
+                                                    top: d.box[1] / 2 + 'px',
+                                                    width: d.box[2] + 'px',
+                                                    height: d.box[3] + 'px',
+                                                }}
+                                            >
+                                                <div className="absolute -top-6 left-0 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded shadow-sm">
+                                                    {d.label} {Math.round(d.score * 100)}%
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))}
-                                    {isAnalyzing && (
-                                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
-                                            <Spin tip="正在分析..." size="large" />
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="text-center text-gray-400">
-                                    <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
-                                    <div className="text-lg">暂无图片</div>
-                                    <div className="text-sm mt-2">请上传需要检测的图片</div>
-                                </div>
-                            )}
-                        </div>
+                                        ))}
+                                        {isAnalyzing && (
+                                            <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                                <Spin tip="正在分析..." size="large" />
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="text-center text-gray-400">
+                                        <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                        <div className="text-lg">暂无图片</div>
+                                        <div className="text-sm mt-2">请上传需要检测的图片</div>
+                                    </div>
+                                )}
+                            </div>
 
-                        {/* 下方：结果列表 */}
-                        <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[420px] shadow-sm">
-                            <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
-                                <CodeOutlined className="text-tech-blue" />
-                                JSON 结果
-                            </h3>
+                            {/* 下方：结果列表 */}
+                            <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col min-h-[260px] shadow-sm">
+                                <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                                    <CodeOutlined className="text-tech-blue" />
+                                    JSON 结果
+                                </h3>
 
-                            {/* JSON 结果预览 */}
-                            <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden bg-black">
-                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
-                                    <MonacoEditor
-                                        height="100%"
-                                        language="json"
-                                        theme="vs-dark"
-                                        value={detections.length > 0 ? JSON.stringify(detections, null, 2) : ''}
-                                        options={{
-                                            readOnly: true,
-                                            minimap: { enabled: false },
-                                            fontSize: 13,
-                                            scrollBeyondLastLine: false,
-                                            wordWrap: 'on',
-                                            automaticLayout: true,
-                                        }}
-                                    />
-                                </Suspense>
+                                {/* JSON 结果预览 */}
+                                <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
+                                    <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                        <MonacoEditor
+                                            height="260px"
+                                            language="json"
+                                            theme="vs-dark"
+                                            value={detections.length > 0 ? JSON.stringify(detections, null, 2) : ''}
+                                            options={{
+                                                readOnly: true,
+                                                minimap: { enabled: false },
+                                                fontSize: 13,
+                                                scrollBeyondLastLine: false,
+                                                wordWrap: 'on',
+                                                automaticLayout: true,
+                                            }}
+                                        />
+                                    </Suspense>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -274,6 +409,11 @@ const ImageClassificationPlayground: React.FC<{
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [classifications, setClassifications] = useState<any[]>([]);
+    const [showHistory, setShowHistory] = useState(true);
+
+    // History State
+    const [history, setHistory] = useState<InferenceHistoryItem[]>([]);
+    const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
 
     // Config State
     const [selectedVersion, setSelectedVersion] = useState('default');
@@ -281,12 +421,12 @@ const ImageClassificationPlayground: React.FC<{
 
     const handleImageUpload = (info: any) => {
         const url = URL.createObjectURL(info.file);
-        setImageUrl(url);
-        setClassifications([]);
         analyzeImage(url);
     };
 
     const analyzeImage = (_url: string) => {
+        setImageUrl(_url);
+        setClassifications([]);
         setIsAnalyzing(true);
         setTimeout(() => {
             const mockClassifications = [
@@ -298,80 +438,137 @@ const ImageClassificationPlayground: React.FC<{
             setClassifications(mockClassifications);
             setIsAnalyzing(false);
             message.success('分类完成');
+
+            // Add to History
+            const newId = `req-${Date.now()}`;
+            const newItem: InferenceHistoryItem = {
+                id: newId,
+                timestamp: new Date().toLocaleTimeString(),
+                input: _url,
+                output: mockClassifications,
+                type: 'image-classification'
+            };
+            setHistory(prev => [newItem, ...prev]);
+            setCurrentHistoryId(newId);
         }, 1500);
     };
 
+    const handleSelectHistory = (item: InferenceHistoryItem) => {
+        setCurrentHistoryId(item.id);
+        setImageUrl(item.input);
+        setClassifications(item.output);
+    };
+
+    const handleDeleteHistory = (id: string) => {
+        setHistory(prev => prev.filter(i => i.id !== id));
+        if (currentHistoryId === id) {
+            setCurrentHistoryId(null);
+            setImageUrl(null);
+            setClassifications([]);
+        }
+    };
+
+    const handleNewSession = () => {
+        setCurrentHistoryId(null);
+        setImageUrl(null);
+        setClassifications([]);
+        setIsAnalyzing(false);
+    };
+
     return (
-        <div className="h-full flex flex-col bg-gray-50">
-            <PlaygroundHeader
-                service={service}
-                selectedVersion={selectedVersion}
-                onVersionChange={setSelectedVersion}
-                authType={authType}
-                onAuthTypeChange={setAuthType}
-                extra={
-                    <>
-                        <Upload
-                            showUploadList={false}
-                            beforeUpload={() => false}
-                            onChange={handleImageUpload}
-                            accept="image/*"
-                        >
-                            <ButtonPro type="primary" icon={<PictureOutlined />}>
-                                上传图片
-                            </ButtonPro>
-                        </Upload>
-                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
-                        <ButtonPro type="text" icon={<SettingOutlined />} />
-                    </>
-                }
-            />
+        <div className="h-full flex overflow-hidden">
+            {showHistory && (
+                <div className="w-72 border-r border-gray-200 shrink-0 flex flex-col overflow-hidden">
+                    <GenericHistorySidebar
+                        items={history}
+                        selectedId={currentHistoryId}
+                        onSelect={handleSelectHistory}
+                        onNew={handleNewSession}
+                        onDelete={handleDeleteHistory}
+                    />
+                </div>
+            )}
 
-            <div className="flex-1 overflow-y-auto p-6">
-                <div className="max-w-6xl mx-auto w-full space-y-6">
+            <div className="flex-1 flex flex-col bg-gray-50 h-full overflow-hidden">
+                <PlaygroundHeader
+                    service={service}
+                    selectedVersion={selectedVersion}
+                    onVersionChange={setSelectedVersion}
+                    authType={authType}
+                    onAuthTypeChange={setAuthType}
+                    showHistoryToggle={true}
+                    showHistory={showHistory}
+                    onToggleHistory={() => setShowHistory(!showHistory)}
+                    extra={
+                        <>
+                            <Upload
+                                showUploadList={false}
+                                beforeUpload={() => false}
+                                onChange={handleImageUpload}
+                                accept="image/*"
+                            >
+                                <ButtonPro type="primary" icon={<PictureOutlined />}>
+                                    上传图片
+                                </ButtonPro>
+                            </Upload>
+                            <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                            <ButtonPro type="text" icon={<SettingOutlined />} />
+                        </>
+                    }
+                />
 
-                    <div className="grid grid-cols-3 gap-6">
-                        {/* 左侧：图片显示 */}
-                        <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden shadow-inner">
-                            {imageUrl ? (
-                                <div className="relative">
-                                    <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
-                                    {isAnalyzing && (
-                                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
-                                            <Spin tip="正在分析..." size="large" />
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="text-center text-gray-400">
-                                    <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
-                                    <div className="text-lg">暂无图片</div>
-                                    <div className="text-sm mt-2">请上传需要分类的图片</div>
-                                </div>
+                <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                    <div className="max-w-6xl mx-auto w-full space-y-6">
+                        <div className="flex flex-col gap-6">
+                            {/* 上方：图片显示 */}
+                            <div className="bg-gray-100 rounded-xl border border-gray-200 min-h-[360px] flex items-center justify-center relative overflow-hidden shadow-inner">
+                                {imageUrl ? (
+                                    <div className="relative">
+                                        <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                        {isAnalyzing && (
+                                            <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                                <Spin tip="正在分析..." size="large" />
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="text-center text-gray-400">
+                                        <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                        <div className="text-lg">暂无图片</div>
+                                        <div className="text-sm mt-2">请上传需要分类的图片</div>
+                                    </div>
                             )}
                         </div>
 
-                        {/* 右侧：结果列表 */}
-                        <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[600px] shadow-sm">
+                        {/* 下方：结果列表 */}
+                            <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col min-h-[260px] shadow-sm">
                             <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
                                 <CodeOutlined className="text-tech-blue" />
-                                JSON Result
+                                JSON 结果
                             </h3>
 
-                            <div className="flex-1 bg-gray-900 text-gray-400 p-4 rounded-lg text-xs font-mono overflow-y-auto">
-                                {classifications.length > 0 ? (
-                                    <pre className="whitespace-pre-wrap">
-                                        {JSON.stringify(classifications, null, 2)}
-                                    </pre>
-                                ) : (
-                                    <div className="h-full flex items-center justify-center text-gray-600">
-                                        // No data
-                                    </div>
-                                )}
+                            <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
+                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                    <MonacoEditor
+                                        height="260px"
+                                        language="json"
+                                        theme="vs-dark"
+                                        value={classifications.length > 0 ? JSON.stringify(classifications, null, 2) : ''}
+                                        options={{
+                                            readOnly: true,
+                                            minimap: { enabled: false },
+                                            fontSize: 13,
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            automaticLayout: true,
+                                        }}
+                                    />
+                                </Suspense>
                             </div>
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
     );
@@ -746,18 +943,21 @@ const CustomInferencePlayground: React.FC<{
     const [selectedVersion, setSelectedVersion] = useState('default');
     const [authType, setAuthType] = useState('apiKey');
 
+    // History State
+    const [history, setHistory] = useState<InferenceHistoryItem[]>([]);
+    const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
+    const [showHistory, setShowHistory] = useState(true);
+
+    const getDefaultInput = (val: string) => {
+        if (val === 'application/json') return '{\n  "key": "value"\n}';
+        if (val === 'text/plain') return 'Hello World';
+        if (val === 'application/xml') return '<root>\n  <key>value</key>\n</root>';
+        return '';
+    };
+
     const handleContentTypeChange = (val: string) => {
         setContentType(val);
-        // Reset input based on type
-        if (val === 'application/json') {
-            setInputContent('{\n  "key": "value"\n}');
-        } else if (val === 'text/plain') {
-            setInputContent('Hello World');
-        } else if (val === 'application/xml') {
-            setInputContent('<root>\n  <key>value</key>\n</root>');
-        } else {
-            setInputContent('');
-        }
+        setInputContent(getDefaultInput(val));
         setResponseContent('');
     };
 
@@ -778,148 +978,204 @@ const CustomInferencePlayground: React.FC<{
         setTimeout(() => {
             const elapsed = Math.round(performance.now() - start);
             setIsLoading(false);
+            let mockRes = '';
             if (contentType === 'application/json') {
                 try {
                     const parsed = JSON.parse(inputContent);
                     setHttpCode(200);
-                    setResponseContent(JSON.stringify({
+                    mockRes = JSON.stringify({
                         status: 'success',
                         message: 'Processed JSON payload',
                         data: parsed,
                         timestamp: new Date().toISOString()
-                    }, null, 2));
+                    }, null, 2);
                 } catch (e) {
                     setHttpCode(400);
-                    setResponseContent(JSON.stringify({
+                    mockRes = JSON.stringify({
                         error: 'Invalid JSON',
                         details: (e as Error).message
-                    }, null, 2));
+                    }, null, 2);
                 }
             } else if (contentType === 'text/plain') {
                 setHttpCode(200);
-                setResponseContent(`Server received text: "${inputContent}"\nLength: ${inputContent.length}\nProcessed at: ${new Date().toISOString()}`);
+                mockRes = `Server received text: "${inputContent}"\nLength: ${inputContent.length}\nProcessed at: ${new Date().toISOString()}`;
             } else if (contentType === 'application/xml') {
                 setHttpCode(200);
-                setResponseContent(`<?xml version="1.0" encoding="UTF-8"?>\n<response>\n  <status>success</status>\n  <message>Processed XML payload</message>\n  <timestamp>${new Date().toISOString()}</timestamp>\n</response>`);
+                mockRes = `<?xml version="1.0" encoding="UTF-8"?>\n<response>\n  <status>success</status>\n  <message>Processed XML payload</message>\n  <timestamp>${new Date().toISOString()}</timestamp>\n</response>`;
             } else {
                 setHttpCode(200);
-                setResponseContent(`Received ${contentType} content.`);
+                mockRes = `Received ${contentType} content.`;
             }
+            setResponseContent(mockRes);
             setDurationMs(elapsed);
+
+            // Add to History
+            const newId = `req-${Date.now()}`;
+            const newItem: InferenceHistoryItem = {
+                id: newId,
+                timestamp: new Date().toLocaleTimeString(),
+                input: inputContent,
+                output: mockRes,
+                type: 'custom'
+            };
+            setHistory(prev => [newItem, ...prev]);
+            setCurrentHistoryId(newId);
         }, 800);
     };
 
+    const handleSelectHistory = (item: InferenceHistoryItem) => {
+        setCurrentHistoryId(item.id);
+        setInputContent(item.input);
+        setResponseContent(item.output);
+    };
+
+    const handleDeleteHistory = (id: string) => {
+        setHistory(prev => prev.filter(i => i.id !== id));
+        if (currentHistoryId === id) {
+            setCurrentHistoryId(null);
+            setInputContent(getDefaultInput(contentType));
+            setResponseContent('');
+            setHttpCode(null);
+            setDurationMs(null);
+        }
+    };
+
+    const handleNewSession = () => {
+        setCurrentHistoryId(null);
+        setInputContent(getDefaultInput(contentType));
+        setResponseContent('');
+        setHttpCode(null);
+        setDurationMs(null);
+    };
+
     return (
-        <div className="h-full flex flex-col bg-gray-100 text-gray-900">
-            <PlaygroundHeader
-                service={service}
-                selectedVersion={selectedVersion}
-                onVersionChange={setSelectedVersion}
-                authType={authType}
-                onAuthTypeChange={setAuthType}
-                extra={
-                    <>
-                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
-                        <ButtonPro type="text" icon={<SettingOutlined />} />
-                    </>
-                }
-            />
+        <div className="h-full flex overflow-hidden">
+            {showHistory && (
+                <div className="w-72 border-r border-gray-200 shrink-0 flex flex-col overflow-hidden">
+                    <GenericHistorySidebar
+                        items={history}
+                        selectedId={currentHistoryId}
+                        onSelect={handleSelectHistory}
+                        onNew={handleNewSession}
+                        onDelete={handleDeleteHistory}
+                    />
+                </div>
+            )}
 
-            <div className="flex-1 overflow-hidden p-4 flex flex-col gap-4">
-                <div className="flex-1 flex flex-col gap-4 min-h-0 min-h-[520px] max-w-4xl w-full mx-auto">
-                    {/* 上方：Request */}
-                    <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm h-full overflow-hidden">
-                        <div className="flex items-center justify-between shrink-0">
-                            <h3 className="font-medium text-gray-800 flex items-center gap-2">
-                                <SendOutlined className="text-tech-blue" />
-                                请求体
-                            </h3>
-                            <Select
-                                value={contentType}
-                                onChange={handleContentTypeChange}
-                                size="small"
-                                className="w-40"
-                                options={[
-                                    { value: 'application/json', label: 'JSON (application/json)' },
-                                    { value: 'text/plain', label: 'Text (text/plain)' },
-                                    { value: 'application/xml', label: 'XML (application/xml)' },
-                                ]}
-                            />
-                        </div>
+            <div className="flex-1 flex flex-col bg-gray-100 text-gray-900 h-full overflow-hidden">
+                <PlaygroundHeader
+                    service={service}
+                    selectedVersion={selectedVersion}
+                    onVersionChange={setSelectedVersion}
+                    authType={authType}
+                    onAuthTypeChange={setAuthType}
+                    showHistoryToggle={true}
+                    showHistory={showHistory}
+                    onToggleHistory={() => setShowHistory(!showHistory)}
+                    extra={
+                        <>
+                            <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                            <ButtonPro type="text" icon={<SettingOutlined />} />
+                        </>
+                    }
+                />
 
-                        <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden bg-black">
+                <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 custom-scrollbar">
+                    <div className="flex flex-col gap-4 max-w-4xl w-full mx-auto">
+                        {/* 上方：Request */}
+                        <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                            <div className="flex items-center justify-between shrink-0">
+                                <h3 className="font-medium text-gray-800 flex items-center gap-2">
+                                    <SendOutlined className="text-tech-blue" />
+                                    请求体
+                                </h3>
+                                <Select
+                                    value={contentType}
+                                    onChange={handleContentTypeChange}
+                                    size="small"
+                                    className="w-40"
+                                    options={[
+                                        { value: 'application/json', label: 'JSON (application/json)' },
+                                        { value: 'text/plain', label: 'Text (text/plain)' },
+                                        { value: 'application/xml', label: 'XML (application/xml)' },
+                                    ]}
+                                />
+                            </div>
+
+                        <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
                             <Suspense fallback={<div className="h-full w-full bg-black" />}>
                                 <MonacoEditor
-                                    height="100%"
+                                    height="260px"
                                     language={getLanguage(contentType)}
                                     theme="vs-dark"
-                                    value={inputContent}
-                                    onChange={(value?: string) => setInputContent(value ?? '')}
-                                    options={{
-                                        minimap: { enabled: false },
-                                        fontSize: 14,
-                                        scrollBeyondLastLine: false,
-                                        wordWrap: 'on',
-                                        automaticLayout: true,
-                                    }}
-                                />
-                            </Suspense>
-                        </div>
-
-                        <ButtonPro
-                            type="primary"
-                            icon={<SendOutlined />}
-                            onClick={handleSend}
-                            loading={isLoading}
-                            className="w-64 h-12 text-base shrink-0"
-                        >
-                            发送请求
-                        </ButtonPro>
-                    </div>
-
-                    {/* 下方：Response */}
-                    <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm h-full overflow-hidden">
-                        <div className="flex items-center justify-between shrink-0">
-                            <h3 className="font-medium text-gray-800 flex items-center gap-2">
-                                <CodeOutlined className="text-green-500" />
-                                响应
-                            </h3>
-                            <div className="text-xs text-gray-500 flex items-center gap-3">
-                                {httpCode !== null && <span>HTTP {httpCode}</span>}
-                                {durationMs !== null && <span>耗时 {durationMs} ms</span>}
-                                {responseContent && <span>Size {responseContent.length} bytes</span>}
+                                        value={inputContent}
+                                        onChange={(value?: string) => setInputContent(value ?? '')}
+                                        options={{
+                                            minimap: { enabled: false },
+                                            fontSize: 14,
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            automaticLayout: true,
+                                        }}
+                                    />
+                                </Suspense>
                             </div>
+
+                            <ButtonPro
+                                type="primary"
+                                icon={<SendOutlined />}
+                                onClick={handleSend}
+                                loading={isLoading}
+                                className="w-64 h-12 text-base shrink-0"
+                            >
+                                发送请求
+                            </ButtonPro>
                         </div>
 
-                        <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden relative bg-black">
-                            {isLoading ? (
-                                <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-10 backdrop-blur-sm">
-                                    <Spin size="large" tip="Processing..." />
+                        {/* 下方：Response */}
+                        <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                            <div className="flex items-center justify-between shrink-0">
+                                <h3 className="font-medium text-gray-800 flex items-center gap-2">
+                                    <CodeOutlined className="text-green-500" />
+                                    响应
+                                </h3>
+                                <div className="text-xs text-gray-500 flex items-center gap-3">
+                                    {httpCode !== null && <span>HTTP {httpCode}</span>}
+                                    {durationMs !== null && <span>耗时 {durationMs} ms</span>}
+                                    {responseContent && <span>Size {responseContent.length} bytes</span>}
                                 </div>
-                            ) : null}
+                            </div>
+
+                        <div className="border border-gray-300 rounded-lg overflow-hidden relative bg-black">
+                                {isLoading ? (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-10 backdrop-blur-sm">
+                                        <Spin size="large" tip="Processing..." />
+                                    </div>
+                                ) : null}
 
                             <Suspense fallback={<div className="h-full w-full bg-black" />}>
                                 <MonacoEditor
-                                    height="100%"
+                                    height="260px"
                                     language={contentType === 'application/xml' ? 'xml' : 'json'}
-                                    theme="vs-dark"
-                                    value={responseContent}
-                                    options={{
-                                        readOnly: true,
-                                        minimap: { enabled: false },
-                                        fontSize: 14,
-                                        scrollBeyondLastLine: false,
-                                        wordWrap: 'on',
-                                        automaticLayout: true,
-                                    }}
-                                />
-                            </Suspense>
+                                        theme="vs-dark"
+                                        value={responseContent}
+                                        options={{
+                                            readOnly: true,
+                                            minimap: { enabled: false },
+                                            fontSize: 14,
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            automaticLayout: true,
+                                        }}
+                                    />
+                                </Suspense>
 
-                            {!isLoading && !responseContent && (
-                                <div className="absolute inset-0 flex items-center justify-center text-gray-500 pointer-events-none">
-                                    Waiting for response...
-                                </div>
-                            )}
+                                {!isLoading && !responseContent && (
+                                    <div className="absolute inset-0 flex items-center justify-center text-gray-500 pointer-events-none">
+                                        Waiting for response...
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1093,36 +1349,47 @@ def hello_world():
     // Chat/Text services handled specially (No Tabs, Separate Fullscreen Logic)
     if (service.type === 'text' || service.type === 'llm' || service.type === 'image-gen') {
         return (
-            <div className="h-full w-full">
-                <ChatPlayground
-                    service={service}
-                    sessions={sessions}
-                    currentSessionId={currentSessionId}
-                    messages={messages}
-                    onSend={handleSend}
-                    onNewSession={handleNewSession}
-                    onSelectSession={handleSelectSession}
-                    onDeleteSession={handleDeleteSession}
-                    isLoading={isLoading}
-                    isFullscreen={isFullscreen}
-                    onToggleFullscreen={toggleFullscreen}
-                />
+            <div className="h-full w-full flex flex-col bg-white">
+                <div className="flex-none px-4 py-3 border-b border-gray-200 bg-gray-50">
+                    <Breadcrumb
+                        items={[
+                            { title: <Link to="/inference">推理服务</Link> },
+                            { title: <Link to={`/inference/${id}`}>{service.name}</Link> },
+                            { title: '在线推理' },
+                        ]}
+                    />
+                </div>
+                <div className="flex-1 overflow-hidden">
+                    <ChatPlayground
+                        service={service}
+                        sessions={sessions}
+                        currentSessionId={currentSessionId}
+                        messages={messages}
+                        onSend={handleSend}
+                        onNewSession={handleNewSession}
+                        onSelectSession={handleSelectSession}
+                        onDeleteSession={handleDeleteSession}
+                        isLoading={isLoading}
+                        isFullscreen={isFullscreen}
+                        onToggleFullscreen={toggleFullscreen}
+                    />
+                </div>
             </div>
         );
     }
 
-    const containerStyle = isFullscreen ? { height: 'calc(100vh - 46px)' } : { height: 'calc(100vh - 280px)' };
+    const containerStyle = { height: isFullscreen ? '100%' : 'calc(100vh - 260px)' };
 
     const items = [
         {
             key: 'playground',
             label: '在线推理',
-            children: <div style={containerStyle}>{renderContent()}</div>,
+            children: <div style={containerStyle} className="h-full flex flex-col overflow-hidden">{renderContent()}</div>,
         },
         {
             key: 'data',
             label: '推理数据',
-            children: <div style={containerStyle} className="p-4"><InferenceResultsPanel serviceId={id} /></div>,
+            children: <div style={containerStyle} className="p-4 h-full overflow-y-auto custom-scrollbar"><InferenceResultsPanel serviceId={id} /></div>,
         },
     ];
 
@@ -1132,8 +1399,8 @@ def hello_world():
                 <Tabs
                     items={items}
                     type="card"
-                    className="tabs-pro flex-1"
-                    tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}
+                    className="tabs-pro flex-1 flex flex-col overflow-hidden"
+                    tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}
                     tabBarExtraContent={
                         <div className="flex items-center gap-2">
                             <ButtonPro
@@ -1154,36 +1421,34 @@ def hello_world():
     }
 
     return (
-        <PageContainer>
-            <Breadcrumb
-                items={[
-                    { title: <Link to="/inference">推理服务</Link> },
-                    { title: <Link to={`/inference/${id}`}>{service.name}</Link> },
-                    { title: '推理' },
-                ]}
-                className="mb-4"
-            />
-
-            <div className="h-[calc(100vh-280px)] flex flex-col bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
-                <Tabs
-                    items={items}
-                    type="card"
-                    className="tabs-pro flex-1"
-                    tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}
-                    tabBarExtraContent={
-                        <div className="flex items-center gap-2">
-                            <ButtonPro
-                                type="text"
-                                icon={<ExpandOutlined />}
-                                onClick={toggleFullscreen}
-                            >
-                                全屏
-                            </ButtonPro>
-                        </div>
-                    }
+        <div className="h-full w-full flex flex-col bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div className="flex-none px-4 py-3 border-b border-gray-200 bg-gray-50">
+                <Breadcrumb
+                    items={[
+                        { title: <Link to="/inference">推理服务</Link> },
+                        { title: <Link to={`/inference/${id}`}>{service.name}</Link> },
+                        { title: '在线推理' },
+                    ]}
                 />
             </div>
-        </PageContainer>
+            <Tabs
+                items={items}
+                type="card"
+                className="tabs-pro flex-1 flex flex-col overflow-hidden"
+                tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}
+                tabBarExtraContent={
+                    <div className="flex items-center gap-2">
+                        <ButtonPro
+                            type="text"
+                            icon={<ExpandOutlined />}
+                            onClick={toggleFullscreen}
+                        >
+                            全屏
+                        </ButtonPro>
+                    </div>
+                }
+            />
+        </div>
     );
 };
 
