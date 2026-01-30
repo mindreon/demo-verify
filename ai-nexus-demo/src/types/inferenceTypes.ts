@@ -23,6 +23,7 @@ export interface VersionConfig {
     resourcePoolId: string;
     env: { key: string; value: string }[];
     params: { key: string; value: string }[];
+    model: string;
 }
 
 // 版本类型

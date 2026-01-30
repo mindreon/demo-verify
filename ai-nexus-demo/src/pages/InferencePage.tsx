@@ -171,6 +171,18 @@ const InferencePage: React.FC = () => {
             ),
         },
         {
+            title: '模型',
+            key: 'model',
+            render: (_: unknown, record: InferenceService) => {
+                const mainVersion = record.versions.find(v => v.type === 'main');
+                return (
+                    <span className="font-mono text-xs text-gray-600">
+                        {mainVersion?.config.model || '-'}
+                    </span>
+                );
+            },
+        },
+        {
             title: '推理类型',
             dataIndex: 'type',
             key: 'type',

@@ -129,6 +129,13 @@ const VersionManagementPanel: React.FC<{
             },
         },
         {
+            title: '模型',
+            key: 'model',
+            render: (_: unknown, record: InferenceVersion) => (
+                <span className="font-mono text-xs text-gray-600">{record.config.model}</span>
+            ),
+        },
+        {
             title: '状态',
             dataIndex: 'status',
             key: 'status',
@@ -272,55 +279,63 @@ const TrafficConfigPanel: React.FC<{ service: InferenceService }> = ({ service }
 
     // 智能调整权重 - 调整一个版本时自动平衡其他未锁定版本
     const handleWeightChange = (versionId: string, newValue: number) => {
-        const oldValue = weights[versionId];
-        const diff = newValue - oldValue;
+        setWeights(prevWeights => {
+            const oldValue = prevWeights[versionId];
 
-        // 获取其他未锁定版本（不包括当前调整的和已锁定的）
-        const adjustableVersions = normalVersions.filter(
-            v => v.id !== versionId && !lockedVersions.has(v.id)
-        );
-        const adjustableTotal = adjustableVersions.reduce((sum, v) => sum + weights[v.id], 0);
+            // Calculate maximum allowed value for this version based on PREVIOUS state
+            const lockedTotal = normalVersions
+                .filter(v => lockedVersions.has(v.id))
+                .reduce((sum, v) => sum + prevWeights[v.id], 0);
 
-        if (adjustableTotal === 0 && diff > 0) {
-            // 没有可调整的版本或都是0，不能再增加
-            return;
-        }
+            const maxAllowed = 100 - lockedTotal;
+            const constrainedNewValue = Math.max(0, Math.min(maxAllowed, newValue));
+            const diff = constrainedNewValue - oldValue;
 
-        // 按比例分配差值给其他未锁定版本
-        const newWeights: Record<string, number> = { ...weights, [versionId]: Math.max(0, Math.min(100, newValue)) };
+            // 获取其他未锁定版本（不包括当前调整的和已锁定的）
+            const adjustableVersions = normalVersions.filter(
+                v => v.id !== versionId && !lockedVersions.has(v.id)
+            );
+            const adjustableTotal = adjustableVersions.reduce((sum, v) => sum + prevWeights[v.id], 0);
 
-        if (diff !== 0 && adjustableVersions.length > 0) {
-            let remainingDiff = -diff;
-            adjustableVersions.forEach((v, idx) => {
-                const proportion = adjustableTotal > 0 ? weights[v.id] / adjustableTotal : 1 / adjustableVersions.length;
-                let adjustment = Math.round(remainingDiff * proportion);
+            if (adjustableTotal === 0 && diff > 0) {
+                // 没有可调整的版本或都是0，不能再增加，直接返回旧状态
+                return prevWeights;
+            }
 
-                // 最后一个版本承担剩余
-                if (idx === adjustableVersions.length - 1) {
-                    // 计算锁定版本的总流量
-                    const lockedTotal = normalVersions
-                        .filter(v => lockedVersions.has(v.id))
-                        .reduce((sum, v) => sum + weights[v.id], 0);
-                    // 当前已分配的（新值 + 已处理的可调整版本）
-                    const currentAllocated = newWeights[versionId] +
-                        adjustableVersions.slice(0, idx).reduce((sum, av) => sum + newWeights[av.id], 0);
-                    adjustment = 100 - lockedTotal - currentAllocated - weights[v.id];
-                    adjustment = Math.max(-weights[v.id], adjustment); // 不能减到负数
-                }
+            // 按比例分配差值给其他未锁定版本
+            // Start with a copy of previous weights, update target version
+            const newWeights: Record<string, number> = { ...prevWeights, [versionId]: constrainedNewValue };
 
-                newWeights[v.id] = Math.max(0, Math.min(100, weights[v.id] + adjustment));
-            });
-        }
+            if (diff !== 0 && adjustableVersions.length > 0) {
+                let remainingDiff = -diff;
+                adjustableVersions.forEach((v, idx) => {
+                    const proportion = adjustableTotal > 0 ? prevWeights[v.id] / adjustableTotal : 1 / adjustableVersions.length;
+                    let adjustment = Math.round(remainingDiff * proportion);
 
-        // 确保总和为100
-        const finalTotal = Object.values(newWeights).reduce((sum, w) => sum + w, 0);
-        if (finalTotal !== 100 && adjustableVersions.length > 0) {
-            const lastVersion = adjustableVersions[adjustableVersions.length - 1];
-            newWeights[lastVersion.id] += (100 - finalTotal);
-            newWeights[lastVersion.id] = Math.max(0, newWeights[lastVersion.id]);
-        }
+                    // 最后一个版本承担剩余
+                    if (idx === adjustableVersions.length - 1) {
+                        // 当前已分配的（新值 [constrainedNewValue] + 已处理的可调整版本）
+                        const currentAllocated = newWeights[versionId] +
+                            adjustableVersions.slice(0, idx).reduce((sum, av) => sum + newWeights[av.id], 0);
 
-        setWeights(newWeights);
+                        adjustment = 100 - lockedTotal - currentAllocated - prevWeights[v.id];
+                        adjustment = Math.max(-prevWeights[v.id], adjustment); // 不能减到负数
+                    }
+
+                    newWeights[v.id] = Math.max(0, Math.min(100, prevWeights[v.id] + adjustment));
+                });
+            }
+
+            // 确保总和为100 (Final safety check)
+            const finalTotal = Object.values(newWeights).reduce((sum, w) => sum + w, 0);
+            if (finalTotal !== 100 && adjustableVersions.length > 0) {
+                const lastVersion = adjustableVersions[adjustableVersions.length - 1];
+                newWeights[lastVersion.id] += (100 - finalTotal);
+                newWeights[lastVersion.id] = Math.max(0, newWeights[lastVersion.id]);
+            }
+
+            return newWeights;
+        });
     };
 
     const handleApply = () => {

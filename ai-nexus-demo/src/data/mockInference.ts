@@ -29,6 +29,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-15 08:00:00',
                 config: {
                     image: 'llama2-chat:v1.2.0',
+                    model: 'Llama 2 7B',
                     cpu: 16,
                     memory: 64,
                     gpu: 2,
@@ -54,6 +55,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-20 10:00:00',
                 config: {
                     image: 'llama2-chat:v1.3.0-beta',
+                    model: 'Llama 2 7B',
                     cpu: 16,
                     memory: 64,
                     gpu: 2,
@@ -77,6 +79,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-22 14:00:00',
                 config: {
                     image: 'llama2-chat:v1.2.0-perf',
+                    model: 'Llama 2 7B',
                     cpu: 32,
                     memory: 128,
                     gpu: 4,
@@ -100,6 +103,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-24 09:00:00',
                 config: {
                     image: 'llama2-chat:v1.2.0-lite',
+                    model: 'Llama 2 7B',
                     cpu: 8,
                     memory: 32,
                     gpu: 1,
@@ -124,6 +128,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-25 14:00:00',
                 config: {
                     image: 'llama2-chat:v1.4.0-exp',
+                    model: 'Llama 2 7B',
                     cpu: 16,
                     memory: 64,
                     gpu: 2,
@@ -165,6 +170,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-10-18 11:20:00',
                 config: {
                     image: 'sd-xl:v0.9.5',
+                    model: 'SDXL 0.9',
                     cpu: 8,
                     memory: 32,
                     gpu: 1,
@@ -207,6 +213,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-01 09:00:00',
                 config: {
                     image: 'custom-model:v1.0',
+                    model: 'Custom Model',
                     cpu: 4,
                     memory: 8,
                     gpu: 0,
@@ -248,6 +255,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-05 10:00:00',
                 config: {
                     image: 'yolov8:v1.0',
+                    model: 'YOLOv8',
                     cpu: 4,
                     memory: 16,
                     gpu: 1,
@@ -289,6 +297,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-12 14:00:00',
                 config: {
                     image: 'resnet-50:v1.0',
+                    model: 'ResNet 50',
                     cpu: 4,
                     memory: 8,
                     gpu: 1,
@@ -330,6 +339,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-15 09:00:00',
                 config: {
                     image: 'bert-sentiment:v2.1',
+                    model: 'BERT Base',
                     cpu: 2,
                     memory: 4,
                     gpu: 0,
@@ -371,6 +381,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-16 10:30:00',
                 config: {
                     image: 'ocr-engine:v4.0',
+                    model: 'OCR V4',
                     cpu: 4,
                     memory: 8,
                     gpu: 1,
@@ -411,6 +422,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-17 14:00:00',
                 config: {
                     image: 'whisper-large:v3',
+                    model: 'Whisper Large V3',
                     cpu: 8,
                     memory: 16,
                     gpu: 1,
@@ -451,6 +463,7 @@ export const mockInferenceServices: InferenceService[] = [
                 createdAt: '2023-11-18 11:00:00',
                 config: {
                     image: 'embedding-v3:small',
+                    model: 'Text Embedding V3',
                     cpu: 2,
                     memory: 4,
                     gpu: 0,

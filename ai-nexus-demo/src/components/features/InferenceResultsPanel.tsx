@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Select, Switch, Pagination, Progress, Tooltip } from 'antd';
+import { Select, Switch, Pagination, Progress, Tooltip, Table } from 'antd';
 import {
     FileTextOutlined,
     SettingOutlined,
@@ -53,6 +53,17 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
                 ...item,
                 prompt: 'A futuristic city with flying cars and neon lights, cyberpunk style, high detail.',
             }));
+        } else if (type === 'custom') {
+            // Generate specific data table for custom type
+            return Array.from({ length: 12 }).map((_, i) => ({
+                id: i + 1,
+                requestId: `req-${Date.now()}-${i}`,
+                serviceName: 'Custom-Service-01',
+                version: 'v1.0.2',
+                modelName: 'custom-model-x',
+                raw: JSON.stringify({ input: { x: i }, output: { y: i * 2 }, metadata: { latency: 20 + i } }),
+                time: new Date().toLocaleString()
+            }));
         }
         return base;
     };
@@ -61,6 +72,17 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
 
     // 计算当前页数据
     const currentData = mockResults.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+    // Columns for Custom Table
+    const customColumns = [
+        { title: 'Request ID', dataIndex: 'requestId', key: 'requestId', width: 220 },
+        { title: '推理服务名称', dataIndex: 'serviceName', key: 'serviceName' },
+        { title: '版本', dataIndex: 'version', key: 'version', width: 100 },
+        { title: '模型名称', dataIndex: 'modelName', key: 'modelName' },
+        { title: 'Raw 元数据', dataIndex: 'raw', key: 'raw', ellipsis: true },
+        { title: '时间', dataIndex: 'time', key: 'time', width: 180 },
+    ];
+
 
     // 渲染不同类型的卡片内容
     const renderCardContent = (item: any) => {
@@ -142,6 +164,7 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
                                 { value: 'image-classification', label: '图像分类' },
                                 { value: 'text-generation', label: '文本生成' },
                                 { value: 'image-gen', label: '图像生成' },
+                                { value: 'custom', label: '自定义推理' },
                             ]}
                         />
                     </div>
@@ -149,47 +172,67 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
                 <div className="text-gray-400 text-sm">共 {mockResults.length} 条记录</div>
             </div>
 
-            <div className={`grid gap-4 ${resultType === 'text-generation' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'}`}>
-                {currentData.map((item) => (
-                    <div key={item.id} className="group bg-white border border-gray-200 p-2 shadow-sm hover:shadow-md transition-shadow">
-                        {/* Header: Checkbox + Time */}
-                        <div className="flex items-center gap-2 mb-2 text-xs text-gray-500">
-                            <input type="checkbox" className="rounded border-gray-300" />
-                            <span className="font-mono">{item.time}</span>
-                        </div>
-
-                        {/* Content Area */}
-                        {renderCardContent(item)}
-
-                        {/* Footer: Icon + Filename (Only for image types) */}
-                        {resultType !== 'text-generation' && (
-                            <div className="flex justify-between items-center px-1">
-                                <FileTextOutlined className="text-gray-400 text-xs" />
-                                <span className="text-xs text-gray-600 font-mono">{item.name}</span>
-                            </div>
-                        )}
-                        {/* Footer for Text Generation (Token usage etc.) */}
-                        {resultType === 'text-generation' && (
-                            <div className="flex justify-between items-center px-1 mt-2 text-xs text-gray-400">
-                                <span>Tokens: {120 + item.id * 5}</span>
-                                <span>Latency: {50 + item.id * 2}ms</span>
-                            </div>
-                        )}
-                    </div>
-                ))}
-            </div>
-
-            {/* 分页器 */}
-            <div className="flex justify-end mt-4">
-                <Pagination
-                    current={currentPage}
-                    total={mockResults.length}
-                    pageSize={pageSize}
-                    onChange={setCurrentPage}
-                    showSizeChanger={false}
+            {resultType === 'custom' ? (
+                <Table
+                    columns={customColumns}
+                    dataSource={mockResults as any[]}
+                    rowKey="id"
+                    pagination={{
+                        current: currentPage,
+                        pageSize: pageSize,
+                        total: mockResults.length,
+                        onChange: setCurrentPage,
+                        size: 'small'
+                    }}
                     size="small"
+                    className="bg-white border border-gray-200 rounded-lg overflow-hidden"
                 />
-            </div>
+            ) : (
+                <div className={`grid gap-4 ${resultType === 'text-generation' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'}`}>
+                    {currentData.map((item: any) => (
+                        <div key={item.id} className="group bg-white border border-gray-200 p-2 shadow-sm hover:shadow-md transition-shadow">
+                            {/* Header: Checkbox + Time */}
+                            <div className="flex items-center gap-2 mb-2 text-xs text-gray-500">
+                                <input type="checkbox" className="rounded border-gray-300" />
+                                <span className="font-mono">{item.time}</span>
+                            </div>
+
+                            {/* Content Area */}
+                            {renderCardContent(item)}
+
+                            {/* Footer: Icon + Filename (Only for image types) */}
+                            {resultType !== 'text-generation' && (
+                                <div className="flex justify-between items-center px-1">
+                                    <FileTextOutlined className="text-gray-400 text-xs" />
+                                    <span className="text-xs text-gray-600 font-mono">{item.name}</span>
+                                </div>
+                            )}
+                            {/* Footer for Text Generation (Token usage etc.) */}
+                            {resultType === 'text-generation' && (
+                                <div className="flex justify-between items-center px-1 mt-2 text-xs text-gray-400">
+                                    <span>Tokens: {120 + item.id * 5}</span>
+                                    <span>Latency: {50 + item.id * 2}ms</span>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* 分页器 (Table has built-in pagination, hide this for custom type if using built-in, or sync them) */}
+            {/* Since we use built-in pagination for Table, we only show this standalone pagination for Grid views */}
+            {resultType !== 'custom' && (
+                <div className="flex justify-end mt-4">
+                    <Pagination
+                        current={currentPage}
+                        total={mockResults.length}
+                        pageSize={pageSize}
+                        onChange={setCurrentPage}
+                        showSizeChanger={false}
+                        size="small"
+                    />
+                </div>
+            )}
         </div>
     );
 };

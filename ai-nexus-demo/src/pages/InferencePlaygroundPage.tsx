@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { Breadcrumb, Select, Input, Upload, Image, Spin, Empty, Badge, Tooltip, message, Tabs } from 'antd';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
@@ -23,6 +23,8 @@ import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService, getInferenceSessions } from '../data/mockInference';
 import type { InferenceService, InferenceSession, InferenceMessage } from '../types/inferenceTypes';
 import InferenceResultsPanel from '../components/features/InferenceResultsPanel';
+
+const MonacoEditor = React.lazy(() => import('react-monaco-editor'));
 
 // ----------------------------------------------------------------------
 // Common Components
@@ -125,7 +127,12 @@ const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
 // ----------------------------------------------------------------------
 // 目标检测 Playground
 // ----------------------------------------------------------------------
-const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ service }) => {
+const ObjectDetectionPlayground: React.FC<{
+    service: InferenceService;
+    isFullscreen: boolean;
+    onToggleFullscreen: () => void;
+    onExit: () => void;
+}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [detections, setDetections] = useState<any[]>([]);
@@ -158,7 +165,7 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
     };
 
     return (
-        <div className="h-full flex flex-col bg-gray-50">
+        <div className={`h-full flex flex-col bg-gray-50 ${isFullscreen ? 'h-screen' : ''}`}>
             <PlaygroundHeader
                 service={service}
                 selectedVersion={selectedVersion}
@@ -166,24 +173,40 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
                 authType={authType}
                 onAuthTypeChange={setAuthType}
                 extra={
-                    <Upload
-                        showUploadList={false}
-                        beforeUpload={() => false}
-                        onChange={handleImageUpload}
-                        accept="image/*"
-                    >
-                        <ButtonPro type="primary" icon={<PictureOutlined />}>
-                            上传图片
+                    <>
+                        <Upload
+                            showUploadList={false}
+                            beforeUpload={() => false}
+                            onChange={handleImageUpload}
+                            accept="image/*"
+                        >
+                            <ButtonPro type="primary" icon={<PictureOutlined />}>
+                                上传图片
+                            </ButtonPro>
+                        </Upload>
+                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                        <ButtonPro type="text" icon={<SettingOutlined />} />
+                        <ButtonPro
+                            type="text"
+                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                            onClick={onToggleFullscreen}
+                        >
+                            {isFullscreen ? '退出全屏' : '全屏'}
                         </ButtonPro>
-                    </Upload>
+                        {isFullscreen && (
+                            <ButtonPro type="text" onClick={onExit}>
+                                返回管理
+                            </ButtonPro>
+                        )}
+                    </>
                 }
             />
 
             <div className="flex-1 overflow-y-auto p-6">
                 <div className="max-w-6xl mx-auto w-full space-y-6">
-                    <div className="grid grid-cols-3 gap-6">
-                        {/* 左侧：图片显示区域 */}
-                        <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden shadow-inner">
+                    <div className="flex flex-col gap-6">
+                        {/* 上方：图片显示区域 */}
+                        <div className="bg-gray-100 rounded-xl border border-gray-200 min-h-[420px] flex items-center justify-center relative overflow-hidden shadow-inner">
                             {imageUrl ? (
                                 <div className="relative">
                                     <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
@@ -219,24 +242,31 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
                             )}
                         </div>
 
-                        {/* 右侧：结果列表 */}
-                        <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[600px] shadow-sm">
+                        {/* 下方：结果列表 */}
+                        <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[420px] shadow-sm">
                             <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
                                 <CodeOutlined className="text-tech-blue" />
-                                JSON Result
+                                JSON 结果
                             </h3>
 
                             {/* JSON 结果预览 */}
-                            <div className="flex-1 bg-gray-900 text-gray-400 p-4 rounded-lg text-xs font-mono overflow-y-auto">
-                                {detections.length > 0 ? (
-                                    <pre className="whitespace-pre-wrap">
-                                        {JSON.stringify(detections, null, 2)}
-                                    </pre>
-                                ) : (
-                                    <div className="h-full flex items-center justify-center text-gray-600">
-                                        // No data
-                                    </div>
-                                )}
+                            <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden bg-black">
+                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                    <MonacoEditor
+                                        height="100%"
+                                        language="json"
+                                        theme="vs-dark"
+                                        value={detections.length > 0 ? JSON.stringify(detections, null, 2) : ''}
+                                        options={{
+                                            readOnly: true,
+                                            minimap: { enabled: false },
+                                            fontSize: 13,
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            automaticLayout: true,
+                                        }}
+                                    />
+                                </Suspense>
                             </div>
                         </div>
                     </div>
@@ -249,7 +279,12 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
 // ----------------------------------------------------------------------
 // 图像分类 Playground
 // ----------------------------------------------------------------------
-const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = ({ service }) => {
+const ImageClassificationPlayground: React.FC<{
+    service: InferenceService;
+    isFullscreen: boolean;
+    onToggleFullscreen: () => void;
+    onExit: () => void;
+}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [classifications, setClassifications] = useState<any[]>([]);
@@ -281,7 +316,7 @@ const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = (
     };
 
     return (
-        <div className="h-full flex flex-col bg-gray-50">
+        <div className={`h-full flex flex-col bg-gray-50 ${isFullscreen ? 'h-screen' : ''}`}>
             <PlaygroundHeader
                 service={service}
                 selectedVersion={selectedVersion}
@@ -289,16 +324,32 @@ const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = (
                 authType={authType}
                 onAuthTypeChange={setAuthType}
                 extra={
-                    <Upload
-                        showUploadList={false}
-                        beforeUpload={() => false}
-                        onChange={handleImageUpload}
-                        accept="image/*"
-                    >
-                        <ButtonPro type="primary" icon={<PictureOutlined />}>
-                            上传图片
+                    <>
+                        <Upload
+                            showUploadList={false}
+                            beforeUpload={() => false}
+                            onChange={handleImageUpload}
+                            accept="image/*"
+                        >
+                            <ButtonPro type="primary" icon={<PictureOutlined />}>
+                                上传图片
+                            </ButtonPro>
+                        </Upload>
+                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                        <ButtonPro type="text" icon={<SettingOutlined />} />
+                        <ButtonPro
+                            type="text"
+                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                            onClick={onToggleFullscreen}
+                        >
+                            {isFullscreen ? '退出全屏' : '全屏'}
                         </ButtonPro>
-                    </Upload>
+                        {isFullscreen && (
+                            <ButtonPro type="text" onClick={onExit}>
+                                返回管理
+                            </ButtonPro>
+                        )}
+                    </>
                 }
             />
 
@@ -720,6 +771,218 @@ const ModeSelector: React.FC<{
     );
 };
 
+// ----------------------------------------------------------------------
+// 自定义HTTP调试 Playground
+// ----------------------------------------------------------------------
+const CustomInferencePlayground: React.FC<{
+    service: InferenceService;
+    isFullscreen: boolean;
+    onToggleFullscreen: () => void;
+    onExit: () => void;
+}> = ({ service, isFullscreen, onToggleFullscreen, onExit }) => {
+    const [contentType, setContentType] = useState('application/json');
+    const [inputContent, setInputContent] = useState('{\n  "key": "value"\n}');
+    const [responseContent, setResponseContent] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [httpCode, setHttpCode] = useState<number | null>(null);
+    const [durationMs, setDurationMs] = useState<number | null>(null);
+    const [selectedVersion, setSelectedVersion] = useState('default');
+    const [authType, setAuthType] = useState('apiKey');
+
+    const handleContentTypeChange = (val: string) => {
+        setContentType(val);
+        // Reset input based on type
+        if (val === 'application/json') {
+            setInputContent('{\n  "key": "value"\n}');
+        } else if (val === 'text/plain') {
+            setInputContent('Hello World');
+        } else if (val === 'application/xml') {
+            setInputContent('<root>\n  <key>value</key>\n</root>');
+        } else {
+            setInputContent('');
+        }
+        setResponseContent('');
+    };
+
+    const getLanguage = (type: string) => {
+        if (type.includes('json')) return 'json';
+        if (type.includes('xml')) return 'xml';
+        return 'plaintext';
+    };
+
+    const handleSend = () => {
+        setIsLoading(true);
+        setResponseContent('');
+        setHttpCode(null);
+        setDurationMs(null);
+        const start = performance.now();
+
+        // Mock request
+        setTimeout(() => {
+            const elapsed = Math.round(performance.now() - start);
+            setIsLoading(false);
+            if (contentType === 'application/json') {
+                try {
+                    const parsed = JSON.parse(inputContent);
+                    setHttpCode(200);
+                    setResponseContent(JSON.stringify({
+                        status: 'success',
+                        message: 'Processed JSON payload',
+                        data: parsed,
+                        timestamp: new Date().toISOString()
+                    }, null, 2));
+                } catch (e) {
+                    setHttpCode(400);
+                    setResponseContent(JSON.stringify({
+                        error: 'Invalid JSON',
+                        details: (e as Error).message
+                    }, null, 2));
+                }
+            } else if (contentType === 'text/plain') {
+                setHttpCode(200);
+                setResponseContent(`Server received text: "${inputContent}"\nLength: ${inputContent.length}\nProcessed at: ${new Date().toISOString()}`);
+            } else if (contentType === 'application/xml') {
+                setHttpCode(200);
+                setResponseContent(`<?xml version="1.0" encoding="UTF-8"?>\n<response>\n  <status>success</status>\n  <message>Processed XML payload</message>\n  <timestamp>${new Date().toISOString()}</timestamp>\n</response>`);
+            } else {
+                setHttpCode(200);
+                setResponseContent(`Received ${contentType} content.`);
+            }
+            setDurationMs(elapsed);
+        }, 800);
+    };
+
+    return (
+        <div className={`h-full flex flex-col bg-gray-100 text-gray-900 ${isFullscreen ? 'h-screen' : ''}`}>
+            <PlaygroundHeader
+                service={service}
+                selectedVersion={selectedVersion}
+                onVersionChange={setSelectedVersion}
+                authType={authType}
+                onAuthTypeChange={setAuthType}
+                extra={
+                    <>
+                        <div className="h-4 w-px bg-gray-200 mx-2 inline-block align-middle" />
+                        <ButtonPro type="text" icon={<SettingOutlined />} />
+                        <ButtonPro
+                            type="text"
+                            icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                            onClick={onToggleFullscreen}
+                        >
+                            {isFullscreen ? '退出全屏' : '全屏'}
+                        </ButtonPro>
+                        {isFullscreen && (
+                            <ButtonPro type="text" onClick={onExit}>
+                                返回管理
+                            </ButtonPro>
+                        )}
+                    </>
+                }
+            />
+
+            <div className="flex-1 overflow-hidden p-4 flex flex-col gap-4">
+                <div className="flex-1 flex flex-col gap-4 min-h-0 min-h-[520px] max-w-4xl w-full mx-auto">
+                    {/* 上方：Request */}
+                    <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm h-full overflow-hidden">
+                        <div className="flex items-center justify-between shrink-0">
+                            <h3 className="font-medium text-gray-800 flex items-center gap-2">
+                                <SendOutlined className="text-tech-blue" />
+                                请求体
+                            </h3>
+                            <Select
+                                value={contentType}
+                                onChange={handleContentTypeChange}
+                                size="small"
+                                className="w-40"
+                                options={[
+                                    { value: 'application/json', label: 'JSON (application/json)' },
+                                    { value: 'text/plain', label: 'Text (text/plain)' },
+                                    { value: 'application/xml', label: 'XML (application/xml)' },
+                                ]}
+                            />
+                        </div>
+
+                        <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden bg-black">
+                            <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                <MonacoEditor
+                                    height="100%"
+                                    language={getLanguage(contentType)}
+                                    theme="vs-dark"
+                                    value={inputContent}
+                                    onChange={(value?: string) => setInputContent(value ?? '')}
+                                    options={{
+                                        minimap: { enabled: false },
+                                        fontSize: 14,
+                                        scrollBeyondLastLine: false,
+                                        wordWrap: 'on',
+                                        automaticLayout: true,
+                                    }}
+                                />
+                            </Suspense>
+                        </div>
+
+                        <ButtonPro
+                            type="primary"
+                            icon={<SendOutlined />}
+                            onClick={handleSend}
+                            loading={isLoading}
+                            className="w-64 h-12 text-base shrink-0"
+                        >
+                            发送请求
+                        </ButtonPro>
+                    </div>
+
+                    {/* 下方：Response */}
+                    <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm h-full overflow-hidden">
+                        <div className="flex items-center justify-between shrink-0">
+                            <h3 className="font-medium text-gray-800 flex items-center gap-2">
+                                <CodeOutlined className="text-green-500" />
+                                响应
+                            </h3>
+                            <div className="text-xs text-gray-500 flex items-center gap-3">
+                                {httpCode !== null && <span>HTTP {httpCode}</span>}
+                                {durationMs !== null && <span>耗时 {durationMs} ms</span>}
+                                {responseContent && <span>Size {responseContent.length} bytes</span>}
+                            </div>
+                        </div>
+
+                        <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden relative bg-black">
+                            {isLoading ? (
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-10 backdrop-blur-sm">
+                                    <Spin size="large" tip="Processing..." />
+                                </div>
+                            ) : null}
+
+                            <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                <MonacoEditor
+                                    height="100%"
+                                    language={contentType === 'application/xml' ? 'xml' : 'json'}
+                                    theme="vs-dark"
+                                    value={responseContent}
+                                    options={{
+                                        readOnly: true,
+                                        minimap: { enabled: false },
+                                        fontSize: 14,
+                                        scrollBeyondLastLine: false,
+                                        wordWrap: 'on',
+                                        automaticLayout: true,
+                                    }}
+                                />
+                            </Suspense>
+
+                            {!isLoading && !responseContent && (
+                                <div className="absolute inset-0 flex items-center justify-center text-gray-500 pointer-events-none">
+                                    Waiting for response...
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 // 主组件
 const InferencePlaygroundPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -872,11 +1135,21 @@ def hello_world():
         : '';
 
     const renderContent = () => {
+        const commonProps = {
+            service,
+            isFullscreen,
+            onToggleFullscreen: toggleFullscreen,
+            onExit: () => navigate(`/inference/${id}`),
+        };
+
         if (service.type === 'object-detection') {
-            return <ObjectDetectionPlayground service={service} />;
+            return <ObjectDetectionPlayground {...commonProps} />;
         }
         if (service.type === 'image-classification') {
-            return <ImageClassificationPlayground service={service} />;
+            return <ImageClassificationPlayground {...commonProps} />;
+        }
+        if (service.type === 'custom') {
+            return <CustomInferencePlayground {...commonProps} />;
         }
         return (
             <ChatPlayground
