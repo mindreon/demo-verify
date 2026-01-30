@@ -10,6 +10,7 @@ import SaveConfigModal from './SaveConfigModal';
 import ResourcePoolSelector from './ResourcePoolSelector';
 import NodeEligibilityList from './NodeEligibilityList';
 import { mockResourcePools, mockNodes } from '../../data/mockResources';
+import { mockImages, getSupportedArchitectures } from '../../data/mockImages';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -458,8 +459,7 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
         accelerators: acceleratorOptions
     };
 
-    // Watch 'arch' for read-only display
-    const arch = Form.useWatch('arch', form);
+
 
     // Watch accelerator model
     const acceleratorModel = Form.useWatch('acceleratorModel', form);
@@ -530,25 +530,25 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                         title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
                         className="shadow-sm"
                     >
+
                         <Row gutter={24} className="mb-2">
-                            <Col span={8}>
-                                <Form.Item label="架构选择" name="arch">
-                                    <Select placeholder="选择架构">
-                                        <Option value="amd64">AMD64</Option>
-                                        <Option value="arm64">ARM64</Option>
-                                    </Select>
-                                </Form.Item>
-                            </Col>
-                            <Col span={16}>
+                            <Col span={24}>
                                 <Form.Item label="基础镜像" name="image" rules={[{ required: true, message: '请选择基础镜像' }]}>
                                     <Select
                                         showSearch
                                         placeholder="选择或搜索镜像"
-                                        options={[
-                                            { label: 'pytorch:2.0.1-cuda11.7-cudnn8-runtime', value: 'pytorch:2.0.1' },
-                                            { label: 'tensorflow:2.12.0-gpu', value: 'tensorflow:2.12.0' },
-                                            { label: 'ubuntu:22.04', value: 'ubuntu:22.04' },
-                                        ]}
+                                        options={mockImages.map(img => ({
+                                            label: `${img.name}:${img.version} (${img.description || ''})`,
+                                            value: `${img.name}:${img.version}`
+                                        }))}
+                                        onChange={(value) => {
+                                            // Auto-select architecture if only one is available
+                                            const supported = getSupportedArchitectures(value);
+                                            const currentArch = form.getFieldValue('arch');
+                                            if (supported.length > 0 && (!currentArch || !supported.includes(currentArch))) {
+                                                form.setFieldValue('arch', supported[0]);
+                                            }
+                                        }}
                                     />
                                 </Form.Item>
                             </Col>
@@ -839,10 +839,28 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                                     <div className="flex items-center gap-4">
                                         <div className="w-32 text-right text-gray-600 font-medium shrink-0">计算架构</div>
                                         <div className="flex-1">
-                                            <Form.Item name="arch" className="mb-0">
-                                                <div className="px-3 py-2 bg-gray-100 rounded text-gray-600 font-mono text-sm border border-gray-200">
-                                                    {arch === 'amd64' ? 'AMD64 (x86_64)' : 'ARM64 (aarch64)'}
-                                                </div>
+                                            <Form.Item
+                                                name="arch"
+                                                className="mb-0"
+                                                rules={[
+                                                    { required: true, message: '请选择计算架构' },
+                                                    ({ getFieldValue }) => ({
+                                                        validator(_, value) {
+                                                            const image = getFieldValue('image');
+                                                            if (!image) return Promise.resolve();
+                                                            const supported = getSupportedArchitectures(image);
+                                                            if (!value || supported.includes(value)) {
+                                                                return Promise.resolve();
+                                                            }
+                                                            return Promise.reject(new Error(`当前镜像不支持该架构，仅支持: ${supported.join(', ')}`));
+                                                        },
+                                                    }),
+                                                ]}
+                                            >
+                                                <Select placeholder="选择架构">
+                                                    <Option value="amd64">AMD64 (x86_64)</Option>
+                                                    <Option value="arm64">ARM64 (aarch64)</Option>
+                                                </Select>
                                             </Form.Item>
                                         </div>
                                     </div>

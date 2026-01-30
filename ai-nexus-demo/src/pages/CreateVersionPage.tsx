@@ -99,16 +99,7 @@ const CreateVersionPage: React.FC = () => {
                                 </Col>
                             </Row>
                             <Row gutter={24}>
-                                <Col span={12}>
-                                    <Form.Item
-                                        label="初始副本数 (Replicas)"
-                                        name="replicas"
-                                        initialValue={1}
-                                    >
-                                        <Input type="number" min={1} max={10} className="rounded-lg" />
-                                    </Form.Item>
-                                </Col>
-                                <Col span={12}>
+                                <Col span={24}>
                                     <Form.Item label="版本描述" name="description">
                                         <Input placeholder="可选，描述此版本的变更内容" className="rounded-lg" />
                                     </Form.Item>

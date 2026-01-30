@@ -7,6 +7,10 @@ import {
 import { useNavigate } from 'react-router-dom';
 import ButtonPro from '../base/ButtonPro';
 
+import carImage from '../../assets/images/car.png';
+import catImage from '../../assets/images/cat.png';
+import dogImage from '../../assets/images/dog.png';
+
 // 推理结果Tab
 const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) => {
     // 状态管理
@@ -18,18 +22,18 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
     // 模拟数据生成器
     const getMockData = (type: string) => {
         const base = [
-            { id: 1, time: '2026-01-29 17:26:46', name: '28740.jpg', color: 'bg-blue-100' },
-            { id: 2, time: '2026-01-29 17:22:04', name: '25403.jpg', color: 'bg-green-100' },
-            { id: 3, time: '2026-01-29 17:21:34', name: '25403.jpg', color: 'bg-indigo-100' },
-            { id: 4, time: '2025-12-22 11:19:04', name: '0001.jpg', color: 'bg-orange-100' },
-            { id: 5, time: '2025-12-22 11:16:53', name: '0003.jpg', color: 'bg-sky-100' },
-            { id: 6, time: '2025-12-22 11:12:31', name: '0004.jpg', color: 'bg-purple-100' },
-            { id: 7, time: '2025-12-22 11:12:30', name: '0001.jpg', color: 'bg-rose-100' },
-            { id: 8, time: '2025-12-10 10:28:49', name: '0004.jpg', color: 'bg-teal-100' },
-            { id: 9, time: '2025-12-10 10:25:12', name: '0005.jpg', color: 'bg-amber-100' },
-            { id: 10, time: '2025-12-09 09:15:33', name: '0006.jpg', color: 'bg-lime-100' },
-            { id: 11, time: '2025-12-08 14:20:00', name: '0007.jpg', color: 'bg-cyan-100' },
-            { id: 12, time: '2025-12-08 14:18:22', name: '0008.jpg', color: 'bg-emerald-100' },
+            { id: 1, time: '2026-01-29 17:26:46', name: '28740.jpg', color: 'bg-blue-100', image: carImage },
+            { id: 2, time: '2026-01-29 17:22:04', name: '25403.jpg', color: 'bg-green-100', image: dogImage },
+            { id: 3, time: '2026-01-29 17:21:34', name: '25403.jpg', color: 'bg-indigo-100', image: catImage },
+            { id: 4, time: '2025-12-22 11:19:04', name: '0001.jpg', color: 'bg-orange-100', image: carImage },
+            { id: 5, time: '2025-12-22 11:16:53', name: '0003.jpg', color: 'bg-sky-100', image: dogImage },
+            { id: 6, time: '2025-12-22 11:12:31', name: '0004.jpg', color: 'bg-purple-100', image: catImage },
+            { id: 7, time: '2025-12-22 11:12:30', name: '0001.jpg', color: 'bg-rose-100', image: carImage },
+            { id: 8, time: '2025-12-10 10:28:49', name: '0004.jpg', color: 'bg-teal-100', image: dogImage },
+            { id: 9, time: '2025-12-10 10:25:12', name: '0005.jpg', color: 'bg-amber-100', image: catImage },
+            { id: 10, time: '2025-12-09 09:15:33', name: '0006.jpg', color: 'bg-lime-100', image: carImage },
+            { id: 11, time: '2025-12-08 14:20:00', name: '0007.jpg', color: 'bg-cyan-100', image: dogImage },
+            { id: 12, time: '2025-12-08 14:18:22', name: '0008.jpg', color: 'bg-emerald-100', image: catImage },
         ];
 
         if (type === 'image-classification') {
@@ -73,9 +77,9 @@ const InferenceResultsPanel: React.FC<{ serviceId?: string }> = ({ serviceId }) 
             );
         }
 
-        // Image types (Object Detection & Classification)
         return (
             <div className={`aspect-[4/3] ${item.color} relative overflow-hidden mb-2 group-hover:opacity-90 transition-opacity`}>
+                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                 {resultType === 'object-detection' && (
                     <>
                         <div className="absolute top-1/4 left-1/4 w-1/3 h-1/3 border-2 border-green-500 bg-green-500/20"></div>

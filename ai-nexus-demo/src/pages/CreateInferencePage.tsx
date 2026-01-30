@@ -1,5 +1,5 @@
 import React from 'react';
-import { Form, Input, Breadcrumb, message, Switch, Row, Col } from 'antd';
+import { Form, Breadcrumb, message, Switch, Row, Col } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import JobConfigForm from '../components/features/JobConfigForm';
 import type { JobConfigValues } from '../components/features/JobConfigForm';
@@ -40,12 +40,8 @@ const CreateInferencePage: React.FC = () => {
                     <CardPro title="发布与扩缩容配置" className="mt-6 shadow-sm">
                         <Form layout="vertical" form={form}>
                             <Row gutter={24}>
-                                <Col span={12}>
-                                    <Form.Item label="初始副本数 (Replicas)" name="replicas" initialValue={1}>
-                                        <Input type="number" min={1} max={10} className="rounded-lg" />
-                                    </Form.Item>
-                                </Col>
-                                <Col span={12}>
+
+                                <Col span={24}>
                                     <Form.Item label="自动扩缩容 (Autoscaling)" name="autoscaling" valuePropName="checked">
                                         <Switch checkedChildren="ON" unCheckedChildren="OFF" defaultChecked />
                                     </Form.Item>
