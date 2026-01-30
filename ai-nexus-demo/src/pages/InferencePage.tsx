@@ -171,6 +171,41 @@ const InferencePage: React.FC = () => {
             ),
         },
         {
+            title: '推理类型',
+            dataIndex: 'type',
+            key: 'type',
+            width: 140,
+            render: (type: string) => {
+                const colorMap: Record<string, string> = {
+                    'llm': 'blue',
+                    'image-gen': 'purple',
+                    'object-detection': 'orange',
+                    'image-classification': 'green',
+                    'text': 'cyan',
+                    'vision': 'magenta',
+                    'audio': 'pink',
+                    'embedding': 'geekblue',
+                    'custom': 'default',
+                };
+                const labelMap: Record<string, string> = {
+                    'llm': 'LLM',
+                    'image-gen': '绘图',
+                    'object-detection': '检测',
+                    'image-classification': '分类',
+                    'text': '文本',
+                    'vision': '视觉',
+                    'audio': '语音',
+                    'embedding': '向量',
+                    'custom': '自定义',
+                };
+                return (
+                    <Tag color={colorMap[type] || 'default'}>
+                        {labelMap[type] || type}
+                    </Tag>
+                );
+            },
+        },
+        {
             title: '服务分组',
             dataIndex: 'group',
             key: 'group',
@@ -229,7 +264,7 @@ const InferencePage: React.FC = () => {
                 const items = [
                     {
                         key: 'playground',
-                        label: '推理测试',
+                        label: '推理',
                         icon: <RocketOutlined />,
                         onClick: () => navigate(`/inference/${record.id}/playground`),
                     },

@@ -472,7 +472,7 @@ const InferenceVersionDetailPage: React.FC = () => {
                             icon={<RocketOutlined />}
                             onClick={() => navigate(`/inference/${id}/playground`)}
                         >
-                            推理测试
+                            推理
                         </ButtonPro>
                     </div>
                 </div>

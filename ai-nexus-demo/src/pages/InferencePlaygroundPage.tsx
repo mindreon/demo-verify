@@ -284,7 +284,7 @@ const ChatPlayground: React.FC<{
         const [inputText, setInputText] = useState('');
         const [uploadedImages, setUploadedImages] = useState<string[]>([]);
         const [mode, setMode] = useState<'chat' | 'completion' | 'image'>('chat');
-        const [selectedVersion, setSelectedVersion] = useState<string>(service.versions[0]?.id || '');
+        const [selectedVersion, setSelectedVersion] = useState<string>('default');
 
         // Initialize mode based on service type
         useEffect(() => {
@@ -350,15 +350,25 @@ const ChatPlayground: React.FC<{
                                     onChange={setSelectedVersion}
                                     className="w-36"
                                     size="small"
-                                    options={service.versions.map(v => ({
-                                        value: v.id,
-                                        label: (
-                                            <span className="flex items-center gap-2">
-                                                <Badge status={v.status === 'Running' ? 'success' : 'default'} />
-                                                {v.name}
-                                            </span>
-                                        ),
-                                    }))}
+                                    options={[
+                                        {
+                                            value: 'default',
+                                            label: (
+                                                <span className="flex items-center gap-2">
+                                                    <Badge status="processing" />
+                                                    默认 ({service.name})
+                                                </span>
+                                            ),
+                                        },
+                                        ...service.versions.map(v => ({
+                                            value: v.id,
+                                            label: (
+                                                <span className="flex items-center gap-2">
+                                                    <Badge status={v.status === 'Running' ? 'success' : 'default'} />
+                                                    {v.name}
+                                                </span>
+                                            ),
+                                        }))]}
                                 />
                             </div>
 
@@ -654,8 +664,7 @@ const InferencePlaygroundPage: React.FC = () => {
     // State for Chat Playground
     // ----------------------------------------------------------------------
 
-    // 选中的版本
-    const [selectedVersion, setSelectedVersion] = useState<string>('');
+
 
     // 历史会话
     const [sessions, setSessions] = useState<InferenceSession[]>([]);
@@ -675,10 +684,7 @@ const InferencePlaygroundPage: React.FC = () => {
     // 初始化
     useEffect(() => {
         if (service) {
-            // 设置默认版本
-            if (service.versions.length > 0 && !selectedVersion) {
-                setSelectedVersion(service.versions[0].id);
-            }
+            // 加载会话
             // 加载会话
             const serviceSessions = getInferenceSessions(service.id);
             setSessions(serviceSessions);
@@ -688,7 +694,7 @@ const InferencePlaygroundPage: React.FC = () => {
                 setMessages(serviceSessions[0].messages);
             }
         }
-    }, [service, selectedVersion]);
+    }, [service]);
 
     // 滚动到底部
     // useEffect(() => {
@@ -834,7 +840,7 @@ def hello_world():
                 items={[
                     { title: <Link to="/inference">推理服务</Link> },
                     { title: <Link to={`/inference/${id}`}>{service.name}</Link> },
-                    { title: '推理测试' },
+                    { title: '推理' },
                 ]}
                 className="mb-4"
             />
