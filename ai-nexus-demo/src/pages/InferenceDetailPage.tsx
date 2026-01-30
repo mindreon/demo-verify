@@ -19,7 +19,6 @@ import {
     ExpandOutlined,
     ReloadOutlined,
     ExperimentOutlined,
-    SaveOutlined,
 } from '@ant-design/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import PageContainer from '../components/base/PageContainer';
@@ -1254,24 +1253,8 @@ const ApiConfigPanel: React.FC<{
             <CardPro title={
                 <div className="flex items-center justify-between w-full">
                     <span><ApiOutlined className="mr-2 text-tech-blue" />API端点</span>
-                    {!editingApi ? (
-                        <ButtonPro type="primary" size="small" onClick={() => setEditingApi(true)}>
-                            编辑配置
-                        </ButtonPro>
-                    ) : (
-                        <Space>
-                            <ButtonPro size="small" onClick={() => { setEditingApi(false); message.info('已取消修改'); }}>取消</ButtonPro>
-                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingApi(false); message.success('API端点配置已保存'); }}>保存</ButtonPro>
-                        </Space>
-                    )}
                 </div>
             }>
-                {!editingApi && (
-                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
-                        <LockOutlined />
-                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
-                    </div>
-                )}
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
                         <div className="w-32 text-right text-gray-600 font-medium shrink-0">推理类型</div>
@@ -1328,30 +1311,32 @@ const ApiConfigPanel: React.FC<{
                         </div>
                     </div>
                 </div>
+                {/* 底部左下角锁图标 */}
+                <div className="flex justify-start mt-4">
+                    <AntTooltip title={!editingApi ? "点击解锁编辑" : "点击锁定并保存"}>
+                        <ButtonPro
+                            type="text"
+                            icon={!editingApi ? <LockOutlined style={{ fontSize: '18px' }} /> : <UnlockOutlined style={{ fontSize: '18px' }} />}
+                            onClick={() => {
+                                if (editingApi) {
+                                    setEditingApi(false);
+                                    message.success('API端点配置已保存');
+                                } else {
+                                    setEditingApi(true);
+                                }
+                            }}
+                            className={!editingApi ? "text-gray-400 hover:text-tech-blue" : "text-green-600 hover:text-green-700"}
+                        />
+                    </AntTooltip>
+                </div>
             </CardPro>
 
             {/* 端口转发配置 */}
             <CardPro title={
                 <div className="flex items-center justify-between w-full">
                     <span><CloudServerOutlined className="mr-2 text-tech-green" />端口转发配置</span>
-                    {!editingPort ? (
-                        <ButtonPro type="primary" size="small" onClick={() => setEditingPort(true)}>
-                            编辑配置
-                        </ButtonPro>
-                    ) : (
-                        <Space>
-                            <ButtonPro size="small" onClick={() => { setEditingPort(false); message.info('已取消修改'); }}>取消</ButtonPro>
-                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingPort(false); message.success('端口配置已保存'); }}>保存</ButtonPro>
-                        </Space>
-                    )}
                 </div>
             }>
-                {!editingPort && (
-                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
-                        <LockOutlined />
-                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
-                    </div>
-                )}
                 <div className="mb-4 p-3 bg-orange-50 border border-orange-100 rounded-lg text-sm text-orange-700">
                     <p>⚠️ 端口配置决定网关将请求转发到Pod的哪个端口。请确保与容器内服务监听端口一致。</p>
                     <p className="mt-1 font-medium">⚠️ 请务必保证所有版本端口都一致，否则无法正常调用。</p>
@@ -1390,30 +1375,33 @@ const ApiConfigPanel: React.FC<{
                         </code>
                     </div>
                 </div>
+
+                {/* 底部左下角锁图标 */}
+                <div className="flex justify-start mt-4">
+                    <AntTooltip title={!editingPort ? "点击解锁编辑" : "点击锁定并保存"}>
+                        <ButtonPro
+                            type="text"
+                            icon={!editingPort ? <LockOutlined style={{ fontSize: '18px' }} /> : <UnlockOutlined style={{ fontSize: '18px' }} />}
+                            onClick={() => {
+                                if (editingPort) {
+                                    setEditingPort(false);
+                                    message.success('端口配置已保存');
+                                } else {
+                                    setEditingPort(true);
+                                }
+                            }}
+                            className={!editingPort ? "text-gray-400 hover:text-tech-blue" : "text-green-600 hover:text-green-700"}
+                        />
+                    </AntTooltip>
+                </div>
             </CardPro>
 
             {/* 网关配置 */}
             <CardPro title={
                 <div className="flex items-center justify-between w-full">
                     <span><SettingOutlined className="mr-2 text-gray-500" />网关配置</span>
-                    {!editingGateway ? (
-                        <ButtonPro type="primary" size="small" onClick={() => setEditingGateway(true)}>
-                            编辑配置
-                        </ButtonPro>
-                    ) : (
-                        <Space>
-                            <ButtonPro size="small" onClick={() => { setEditingGateway(false); message.info('已取消修改'); }}>取消</ButtonPro>
-                            <ButtonPro type="primary" size="small" icon={<SaveOutlined />} onClick={() => { setEditingGateway(false); message.success('网关配置已保存'); }}>保存</ButtonPro>
-                        </Space>
-                    )}
                 </div>
             }>
-                {!editingGateway && (
-                    <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700 flex items-center gap-2">
-                        <LockOutlined />
-                        <span>配置已锁定，点击右上角「编辑配置」按钮进行修改</span>
-                    </div>
-                )}
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
                         <span className="text-gray-600 w-32 text-right">启用网关:</span>
@@ -1440,6 +1428,25 @@ const ApiConfigPanel: React.FC<{
                             ]}
                         />
                     </div>
+                </div>
+
+                {/* 底部左下角锁图标 */}
+                <div className="flex justify-start mt-4">
+                    <AntTooltip title={!editingGateway ? "点击解锁编辑" : "点击锁定并保存"}>
+                        <ButtonPro
+                            type="text"
+                            icon={!editingGateway ? <LockOutlined style={{ fontSize: '18px' }} /> : <UnlockOutlined style={{ fontSize: '18px' }} />}
+                            onClick={() => {
+                                if (editingGateway) {
+                                    setEditingGateway(false);
+                                    message.success('网关配置已保存');
+                                } else {
+                                    setEditingGateway(true);
+                                }
+                            }}
+                            className={!editingGateway ? "text-gray-400 hover:text-tech-blue" : "text-green-600 hover:text-green-700"}
+                        />
+                    </AntTooltip>
                 </div>
             </CardPro>
         </div>

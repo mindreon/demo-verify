@@ -8,14 +8,27 @@ interface ButtonProProps extends ButtonProps {
 }
 
 const ButtonPro: React.FC<ButtonProProps> = ({ gradient, className, children, type = 'default', ...props }) => {
-    // If gradient is true, we apply a special class and override standard styles
+    // Premium gradient style
     const isGradient = gradient || (type === 'primary' && gradient !== false);
 
     return (
         <Button
             type={type}
             className={clsx(
-                isGradient && "bg-gradient-to-r from-tech-blue to-tech-purple border-none hover:!bg-gradient-to-br hover:!from-blue-500 hover:!to-purple-600 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5",
+                // Base styles
+                "font-medium tracking-wide",
+                // Gradient variant (Active/Primary actions)
+                isGradient && [
+                    "border-none shadow-md",
+                    "bg-gradient-to-r from-blue-600 to-indigo-600", // More professional blue-indigo gradient
+                    "hover:!bg-gradient-to-br hover:!from-blue-500 hover:!to-indigo-500",
+                    "active:!from-blue-700 active:!to-indigo-700",
+                    "text-white hover:text-white",
+                    "transition-all duration-300 transform hover:-translate-y-0.5 hover:shadow-lg"
+                ],
+                // Ghost/Text variant refinements
+                type === 'text' && "hover:bg-gray-100 text-gray-600 hover:text-gray-900",
+                type === 'default' && "border-gray-200 text-gray-700 hover:text-blue-600 hover:border-blue-300 shadow-sm hover:shadow",
                 className
             )}
             {...props}
