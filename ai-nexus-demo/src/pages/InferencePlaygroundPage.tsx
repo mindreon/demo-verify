@@ -421,7 +421,7 @@ const ChatPlayground: React.FC<{
             <div className={`h-full flex ${isFullscreen ? 'fixed inset-0 z-50 bg-white' : ''}`}>
                 {/* 左侧：历史记录 */}
                 {showHistory && (
-                    <div className="w-72 border-r border-gray-200 shrink-0">
+                    <div className="w-72 border-r border-gray-200 shrink-0 flex flex-col overflow-hidden">
                         <HistorySidebar
                             sessions={sessions}
                             currentSessionId={currentSessionId}
@@ -433,7 +433,7 @@ const ChatPlayground: React.FC<{
                 )}
 
                 {/* 右侧：推理面板 */}
-                <div className="flex-1 flex flex-col bg-gray-50">
+                <div className="flex-1 flex flex-col bg-gray-50 h-full overflow-hidden relative">
                     <PlaygroundHeader
                         service={service}
                         selectedVersion={selectedVersion}
@@ -461,7 +461,7 @@ const ChatPlayground: React.FC<{
                     />
 
                     {/* 消息区域 */}
-                    <div className={`flex-1 p-6 ${isFullscreen ? 'overflow-y-auto' : ''}`}>
+                    <div className="flex-1 overflow-y-auto p-6 scroll-smooth custom-scrollbar">
                         {messages.length === 0 ? (
                             <div className="h-full flex flex-col items-center justify-center text-gray-400">
                                 <RobotOutlined className="text-6xl mb-4 text-gray-300" />
@@ -498,7 +498,7 @@ const ChatPlayground: React.FC<{
                     </div>
 
                     {/* 输入区域 */}
-                    <div className={`border-t border-gray-200 bg-white p-4 shrink-0 ${!isFullscreen ? 'sticky bottom-0 z-10' : ''}`}>
+                    <div className="border-t border-gray-200 bg-white p-4 shrink-0 z-10 box-border">
                         <div className="max-w-4xl mx-auto">
                             {/* 已上传图片预览 */}
                             {uploadedImages.length > 0 && (
@@ -1092,26 +1092,22 @@ def hello_world():
 
     // Chat/Text services handled specially (No Tabs, Separate Fullscreen Logic)
     if (service.type === 'text' || service.type === 'llm' || service.type === 'image-gen') {
-        const ChatComponent = (
-            <ChatPlayground
-                service={service}
-                sessions={sessions}
-                currentSessionId={currentSessionId}
-                messages={messages}
-                onSend={handleSend}
-                onNewSession={handleNewSession}
-                onSelectSession={handleSelectSession}
-                onDeleteSession={handleDeleteSession}
-                isLoading={isLoading}
-                isFullscreen={isFullscreen}
-                onToggleFullscreen={toggleFullscreen}
-            />
-        );
-
         return (
-            <PageContainer>
-                {ChatComponent}
-            </PageContainer>
+            <div className="h-full w-full">
+                <ChatPlayground
+                    service={service}
+                    sessions={sessions}
+                    currentSessionId={currentSessionId}
+                    messages={messages}
+                    onSend={handleSend}
+                    onNewSession={handleNewSession}
+                    onSelectSession={handleSelectSession}
+                    onDeleteSession={handleDeleteSession}
+                    isLoading={isLoading}
+                    isFullscreen={isFullscreen}
+                    onToggleFullscreen={toggleFullscreen}
+                />
+            </div>
         );
     }
 
