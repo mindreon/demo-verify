@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Breadcrumb, Select, Input, Upload, Image, Spin, Empty, Badge, Tooltip, message } from 'antd';
+import { Breadcrumb, Select, Input, Upload, Image, Spin, Empty, Badge, Tooltip, message, Tabs } from 'antd';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
     SendOutlined,
@@ -22,14 +22,117 @@ import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService, getInferenceSessions } from '../data/mockInference';
 import type { InferenceService, InferenceSession, InferenceMessage } from '../types/inferenceTypes';
+import InferenceResultsPanel from '../components/features/InferenceResultsPanel';
+
+// ----------------------------------------------------------------------
+// Common Components
+// ----------------------------------------------------------------------
+
+interface PlaygroundHeaderProps {
+    service: InferenceService;
+    selectedVersion: string;
+    onVersionChange: (val: string) => void;
+    authType: string;
+    onAuthTypeChange: (val: string) => void;
+    extra?: React.ReactNode;
+    showHistoryToggle?: boolean;
+    showHistory?: boolean;
+    onToggleHistory?: () => void;
+}
+
+const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
+    service,
+    selectedVersion,
+    onVersionChange,
+    authType,
+    onAuthTypeChange,
+    extra,
+    showHistoryToggle,
+    showHistory,
+    onToggleHistory,
+}) => {
+    return (
+        <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0 shadow-sm z-10">
+            <div className="flex items-center gap-4">
+                {showHistoryToggle && (
+                    <ButtonPro
+                        type="text"
+                        icon={showHistory ? <CloseOutlined /> : <HistoryOutlined />}
+                        onClick={onToggleHistory}
+                    >
+                        {showHistory ? '' : '历史'}
+                    </ButtonPro>
+                )}
+
+                {showHistoryToggle && <div className="h-4 w-px bg-gray-200" />}
+
+                {/* Version Selector */}
+                <div className="flex items-center gap-2">
+                    <span className="text-gray-500 text-sm">版本:</span>
+                    <Select
+                        value={selectedVersion}
+                        onChange={onVersionChange}
+                        className="w-40"
+                        size="small"
+                        options={[
+                            {
+                                value: 'default',
+                                label: (
+                                    <span className="flex items-center gap-2">
+                                        <Badge status="processing" />
+                                        默认 ({service.name})
+                                    </span>
+                                ),
+                            },
+                            ...service.versions.map(v => ({
+                                value: v.id,
+                                label: (
+                                    <span className="flex items-center gap-2">
+                                        <Badge status={v.status === 'Running' ? 'success' : 'default'} />
+                                        {v.name}
+                                    </span>
+                                ),
+                            }))
+                        ]}
+                    />
+                </div>
+
+                {/* Auth/API Key Selector */}
+                <div className="flex items-center gap-2">
+                    <span className="text-gray-500 text-sm">认证:</span>
+                    <Select
+                        value={authType}
+                        onChange={onAuthTypeChange}
+                        className="w-32"
+                        size="small"
+                        options={[
+                            { label: 'None (Public)', value: 'none' },
+                            { label: 'API Key', value: 'apiKey' },
+                            { label: 'OAuth 2.0', value: 'oauth' },
+                        ]}
+                    />
+                </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+                {extra}
+            </div>
+        </div>
+    );
+};
+
 
 // ----------------------------------------------------------------------
 // 目标检测 Playground
 // ----------------------------------------------------------------------
-const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ service: _service }) => {
+const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ service }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [detections, setDetections] = useState<any[]>([]);
+
+    // Config State
+    const [selectedVersion, setSelectedVersion] = useState('default');
+    const [authType, setAuthType] = useState('apiKey');
 
     const handleImageUpload = (info: any) => {
         const url = URL.createObjectURL(info.file);
@@ -55,11 +158,14 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
     };
 
     return (
-        <div className="h-full flex flex-col p-6 overflow-y-auto">
-            <div className="max-w-5xl mx-auto w-full space-y-6">
-                {/* 顶部控制栏 */}
-                <div className="flex justify-between items-center">
-                    <h2 className="text-lg font-medium text-gray-800">目标检测 Playground</h2>
+        <div className="h-full flex flex-col bg-gray-50">
+            <PlaygroundHeader
+                service={service}
+                selectedVersion={selectedVersion}
+                onVersionChange={setSelectedVersion}
+                authType={authType}
+                onAuthTypeChange={setAuthType}
+                extra={
                     <Upload
                         showUploadList={false}
                         beforeUpload={() => false}
@@ -70,78 +176,67 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
                             上传图片
                         </ButtonPro>
                     </Upload>
-                </div>
+                }
+            />
 
-                <div className="grid grid-cols-3 gap-6">
-                    {/* 左侧：图片显示区域 */}
-                    <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden">
-                        {imageUrl ? (
-                            <div className="relative">
-                                <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
-                                {/* 渲染检测框 */}
-                                {!isAnalyzing && detections.map((d, i) => (
-                                    <div
-                                        key={i}
-                                        className="absolute border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
-                                        style={{
-                                            left: d.box[0] / 2 + 'px', // 这里只是简单的模拟坐标映射，实际需要根据图片真实尺寸比例缩放
-                                            top: d.box[1] / 2 + 'px',
-                                            width: d.box[2] + 'px',
-                                            height: d.box[3] + 'px',
-                                        }}
-                                    >
-                                        <div className="absolute -top-6 left-0 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded">
-                                            {d.label} {Math.round(d.score * 100)}%
+            <div className="flex-1 overflow-y-auto p-6">
+                <div className="max-w-6xl mx-auto w-full space-y-6">
+                    <div className="grid grid-cols-3 gap-6">
+                        {/* 左侧：图片显示区域 */}
+                        <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden shadow-inner">
+                            {imageUrl ? (
+                                <div className="relative">
+                                    <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                    {/* 渲染检测框 */}
+                                    {!isAnalyzing && detections.map((d, i) => (
+                                        <div
+                                            key={i}
+                                            className="absolute border-2 border-red-500 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
+                                            style={{
+                                                left: d.box[0] / 2 + 'px', // 这里只是简单的模拟坐标映射，实际需要根据图片真实尺寸比例缩放
+                                                top: d.box[1] / 2 + 'px',
+                                                width: d.box[2] + 'px',
+                                                height: d.box[3] + 'px',
+                                            }}
+                                        >
+                                            <div className="absolute -top-6 left-0 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded shadow-sm">
+                                                {d.label} {Math.round(d.score * 100)}%
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
-                                {isAnalyzing && (
-                                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
-                                        <Spin tip="正在分析..." size="large" />
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="text-center text-gray-400">
-                                <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
-                                <div className="text-lg">暂无图片</div>
-                                <div className="text-sm mt-2">请上传需要检测的图片</div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* 右侧：结果列表 */}
-                    <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[500px]">
-                        <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
-                            <CodeOutlined className="text-tech-blue" />
-                            检测结果 ({detections.length})
-                        </h3>
-
-                        <div className="flex-1 overflow-y-auto space-y-3">
-                            {detections.length > 0 ? (
-                                detections.map((d, i) => (
-                                    <div key={i} className="p-3 bg-gray-50 rounded-lg border border-gray-100 text-sm hover:border-red-200 transition-colors">
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="font-medium text-gray-800">{d.label}</span>
-                                            <span className="text-red-500 font-mono font-bold">{Math.round(d.score * 100)}%</span>
+                                    ))}
+                                    {isAnalyzing && (
+                                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                            <Spin tip="正在分析..." size="large" />
                                         </div>
-                                        <div className="text-xs text-gray-500 font-mono">
-                                            Box: [{d.box.join(', ')}]
-                                        </div>
-                                    </div>
-                                ))
+                                    )}
+                                </div>
                             ) : (
-                                <div className="text-gray-400 text-center py-10 text-sm">
-                                    暂无检测结果
+                                <div className="text-center text-gray-400">
+                                    <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                    <div className="text-lg">暂无图片</div>
+                                    <div className="text-sm mt-2">请上传需要检测的图片</div>
                                 </div>
                             )}
                         </div>
 
-                        {/* JSON 结果预览 */}
-                        <div className="mt-4 pt-4 border-t border-gray-100">
-                            <div className="text-xs text-gray-500 mb-2">Raw JSON</div>
-                            <div className="bg-gray-900 text-gray-400 p-3 rounded-lg text-xs font-mono h-32 overflow-y-auto">
-                                {detections.length > 0 ? JSON.stringify(detections, null, 2) : '// No data'}
+                        {/* 右侧：结果列表 */}
+                        <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[600px] shadow-sm">
+                            <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                                <CodeOutlined className="text-tech-blue" />
+                                JSON Result
+                            </h3>
+
+                            {/* JSON 结果预览 */}
+                            <div className="flex-1 bg-gray-900 text-gray-400 p-4 rounded-lg text-xs font-mono overflow-y-auto">
+                                {detections.length > 0 ? (
+                                    <pre className="whitespace-pre-wrap">
+                                        {JSON.stringify(detections, null, 2)}
+                                    </pre>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center text-gray-600">
+                                        // No data
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -154,10 +249,14 @@ const ObjectDetectionPlayground: React.FC<{ service: InferenceService }> = ({ se
 // ----------------------------------------------------------------------
 // 图像分类 Playground
 // ----------------------------------------------------------------------
-const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = ({ service: _service }) => {
+const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = ({ service }) => {
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [classifications, setClassifications] = useState<any[]>([]);
+
+    // Config State
+    const [selectedVersion, setSelectedVersion] = useState('default');
+    const [authType, setAuthType] = useState('apiKey');
 
     const handleImageUpload = (info: any) => {
         const url = URL.createObjectURL(info.file);
@@ -182,10 +281,14 @@ const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = (
     };
 
     return (
-        <div className="h-full flex flex-col p-6 overflow-y-auto">
-            <div className="max-w-5xl mx-auto w-full space-y-6">
-                <div className="flex justify-between items-center">
-                    <h2 className="text-lg font-medium text-gray-800">图像分类 Playground</h2>
+        <div className="h-full flex flex-col bg-gray-50">
+            <PlaygroundHeader
+                service={service}
+                selectedVersion={selectedVersion}
+                onVersionChange={setSelectedVersion}
+                authType={authType}
+                onAuthTypeChange={setAuthType}
+                extra={
                     <Upload
                         showUploadList={false}
                         beforeUpload={() => false}
@@ -196,63 +299,50 @@ const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = (
                             上传图片
                         </ButtonPro>
                     </Upload>
-                </div>
+                }
+            />
 
-                <div className="grid grid-cols-3 gap-6">
-                    {/* 左侧：图片显示 */}
-                    <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden">
-                        {imageUrl ? (
-                            <div className="relative">
-                                <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
-                                {isAnalyzing && (
-                                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
-                                        <Spin tip="正在分析..." size="large" />
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="text-center text-gray-400">
-                                <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
-                                <div className="text-lg">暂无图片</div>
-                                <div className="text-sm mt-2">请上传需要分类的图片</div>
-                            </div>
-                        )}
-                    </div>
+            <div className="flex-1 overflow-y-auto p-6">
+                <div className="max-w-6xl mx-auto w-full space-y-6">
 
-                    {/* 右侧：结果列表 */}
-                    <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[500px]">
-                        <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
-                            <CodeOutlined className="text-tech-blue" />
-                            分类结果 ({classifications.length})
-                        </h3>
-
-                        <div className="flex-1 overflow-y-auto space-y-3">
-                            {classifications.length > 0 ? (
-                                classifications.map((c, i) => (
-                                    <div key={i} className="p-3 bg-gray-50 rounded-lg border border-gray-100 mb-2">
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="font-medium text-gray-800">{c.label}</span>
-                                            <span className="text-tech-blue font-mono font-bold">{Math.round(c.score * 100)}%</span>
+                    <div className="grid grid-cols-3 gap-6">
+                        {/* 左侧：图片显示 */}
+                        <div className="col-span-2 bg-gray-100 rounded-xl border border-gray-200 min-h-[500px] flex items-center justify-center relative overflow-hidden shadow-inner">
+                            {imageUrl ? (
+                                <div className="relative">
+                                    <img src={imageUrl} alt="Analysis Target" className="max-w-full max-h-[600px] object-contain" />
+                                    {isAnalyzing && (
+                                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center backdrop-blur-sm">
+                                            <Spin tip="正在分析..." size="large" />
                                         </div>
-                                        <div className="w-full bg-gray-200 rounded-full h-1.5 mt-2">
-                                            <div
-                                                className="bg-tech-blue h-1.5 rounded-full transition-all duration-500"
-                                                style={{ width: `${c.score * 100}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                ))
+                                    )}
+                                </div>
                             ) : (
-                                <div className="text-gray-400 text-center py-10 text-sm">
-                                    暂无结果
+                                <div className="text-center text-gray-400">
+                                    <FileImageOutlined className="text-6xl mb-4 text-gray-300" />
+                                    <div className="text-lg">暂无图片</div>
+                                    <div className="text-sm mt-2">请上传需要分类的图片</div>
                                 </div>
                             )}
                         </div>
 
-                        <div className="mt-4 pt-4 border-t border-gray-100">
-                            <div className="text-xs text-gray-500 mb-2">Raw JSON</div>
-                            <div className="bg-gray-900 text-gray-400 p-3 rounded-lg text-xs font-mono h-32 overflow-y-auto">
-                                {classifications.length > 0 ? JSON.stringify(classifications, null, 2) : '// No data'}
+                        {/* 右侧：结果列表 */}
+                        <div className="col-span-1 bg-white rounded-xl border border-gray-200 p-4 flex flex-col h-[600px] shadow-sm">
+                            <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                                <CodeOutlined className="text-tech-blue" />
+                                JSON Result
+                            </h3>
+
+                            <div className="flex-1 bg-gray-900 text-gray-400 p-4 rounded-lg text-xs font-mono overflow-y-auto">
+                                {classifications.length > 0 ? (
+                                    <pre className="whitespace-pre-wrap">
+                                        {JSON.stringify(classifications, null, 2)}
+                                    </pre>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center text-gray-600">
+                                        // No data
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -261,6 +351,7 @@ const ImageClassificationPlayground: React.FC<{ service: InferenceService }> = (
         </div>
     );
 };
+
 const ChatPlayground: React.FC<{
     service: InferenceService;
     sessions: InferenceSession[];
@@ -285,6 +376,7 @@ const ChatPlayground: React.FC<{
         const [uploadedImages, setUploadedImages] = useState<string[]>([]);
         const [mode, setMode] = useState<'chat' | 'completion' | 'image'>('chat');
         const [selectedVersion, setSelectedVersion] = useState<string>('default');
+        const [authType, setAuthType] = useState('apiKey');
 
         // Initialize mode based on service type
         useEffect(() => {
@@ -330,67 +422,35 @@ const ChatPlayground: React.FC<{
 
                 {/* 右侧：推理面板 */}
                 <div className="flex-1 flex flex-col bg-gray-50">
-                    {/* 顶部工具栏 */}
-                    <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
-                        <div className="flex items-center gap-4">
-                            <ButtonPro
-                                type="text"
-                                icon={showHistory ? <CloseOutlined /> : <HistoryOutlined />}
-                                onClick={() => setShowHistory(!showHistory)}
-                            >
-                                {showHistory ? '' : '历史'}
-                            </ButtonPro>
-
-                            <div className="h-4 w-px bg-gray-200" />
-
-                            <div className="flex items-center gap-2">
-                                <span className="text-gray-500 text-sm">版本:</span>
-                                <Select
-                                    value={selectedVersion}
-                                    onChange={setSelectedVersion}
-                                    className="w-36"
-                                    size="small"
-                                    options={[
-                                        {
-                                            value: 'default',
-                                            label: (
-                                                <span className="flex items-center gap-2">
-                                                    <Badge status="processing" />
-                                                    默认 ({service.name})
-                                                </span>
-                                            ),
-                                        },
-                                        ...service.versions.map(v => ({
-                                            value: v.id,
-                                            label: (
-                                                <span className="flex items-center gap-2">
-                                                    <Badge status={v.status === 'Running' ? 'success' : 'default'} />
-                                                    {v.name}
-                                                </span>
-                                            ),
-                                        }))]}
-                                />
-                            </div>
-
-                            <ModeSelector mode={mode} onChange={setMode} />
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <ButtonPro type="text" icon={<SettingOutlined />} />
-                            <ButtonPro
-                                type="text"
-                                icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                                onClick={onToggleFullscreen}
-                            >
-                                {isFullscreen ? '退出全屏' : '全屏'}
-                            </ButtonPro>
-                            {isFullscreen && (
-                                <ButtonPro type="text" onClick={onExit}>
-                                    返回管理
+                    <PlaygroundHeader
+                        service={service}
+                        selectedVersion={selectedVersion}
+                        onVersionChange={setSelectedVersion}
+                        authType={authType}
+                        onAuthTypeChange={setAuthType}
+                        showHistoryToggle={true}
+                        showHistory={showHistory}
+                        onToggleHistory={() => setShowHistory(!showHistory)}
+                        extra={
+                            <>
+                                <ModeSelector mode={mode} onChange={setMode} />
+                                <div className="h-4 w-px bg-gray-200 mx-2" />
+                                <ButtonPro type="text" icon={<SettingOutlined />} />
+                                <ButtonPro
+                                    type="text"
+                                    icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
+                                    onClick={onToggleFullscreen}
+                                >
+                                    {isFullscreen ? '退出全屏' : '全屏'}
                                 </ButtonPro>
-                            )}
-                        </div>
-                    </div>
+                                {isFullscreen && (
+                                    <ButtonPro type="text" onClick={onExit}>
+                                        返回管理
+                                    </ButtonPro>
+                                )}
+                            </>
+                        }
+                    />
 
                     {/* 消息区域 */}
                     <div className="flex-1 overflow-y-auto p-6">
@@ -399,6 +459,14 @@ const ChatPlayground: React.FC<{
                                 <RobotOutlined className="text-6xl mb-4 text-gray-300" />
                                 <div className="text-lg font-medium text-gray-500 mb-2">开始对话</div>
                                 <div className="text-sm">向 {service.name} 发送你的第一条消息</div>
+                                <div className="flex gap-2 mt-4">
+                                    <span className="text-xs px-2 py-1 bg-gray-100 rounded text-gray-500">
+                                        Version: {selectedVersion}
+                                    </span>
+                                    <span className="text-xs px-2 py-1 bg-gray-100 rounded text-gray-500">
+                                        Auth: {authType}
+                                    </span>
+                                </div>
                             </div>
                         ) : (
                             <div className="max-w-4xl mx-auto space-y-6">
@@ -828,10 +896,23 @@ def hello_world():
         );
     };
 
-    const content = renderContent();
+    const playgroundContent = renderContent();
+
+    const items = [
+        {
+            key: 'playground',
+            label: '在线推理',
+            children: <div className={isFullscreen ? 'h-screen bg-gray-100' : 'h-[calc(100vh-280px)]'}>{playgroundContent}</div>,
+        },
+        {
+            key: 'data',
+            label: '推理数据',
+            children: <div className="p-4"><InferenceResultsPanel serviceId={id} /></div>,
+        },
+    ];
 
     if (isFullscreen) {
-        return <div className={containerClass}>{content}</div>;
+        return <div className={containerClass}>{playgroundContent}</div>;
     }
 
     return (
@@ -846,7 +927,7 @@ def hello_world():
             />
 
             <CardPro className="shadow-sm overflow-hidden p-0">
-                {content}
+                <Tabs items={items} type="card" className="tabs-pro" tabBarStyle={{ margin: 0, padding: '8px 16px 0', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }} />
             </CardPro>
         </PageContainer>
     );
