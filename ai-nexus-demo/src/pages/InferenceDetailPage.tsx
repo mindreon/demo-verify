@@ -16,7 +16,6 @@ import {
     LockOutlined,
     UnlockOutlined,
     CopyOutlined,
-    ExpandOutlined,
     ReloadOutlined,
 } from '@ant-design/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -1999,9 +1998,7 @@ const InferenceDetailPage: React.FC = () => {
                         >
                             推理
                         </ButtonPro>
-                        <ButtonPro icon={<ExpandOutlined />} onClick={() => navigate(`/inference/${id}/playground`)}>
-                            全屏推理
-                        </ButtonPro>
+
                     </div>
                 </div>
             </CardPro>
