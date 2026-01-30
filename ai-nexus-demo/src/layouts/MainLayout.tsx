@@ -14,7 +14,7 @@ import {
     HddOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import clsx from 'clsx';
+
 
 const { Sider, Content } = Layout;
 
@@ -53,53 +53,60 @@ const MainLayout: React.FC = () => {
     const location = useLocation();
 
     return (
-        <Layout className="min-h-screen bg-transparent">
-            {/* Glassmorphic Sidebar */}
-            <Sider
-                trigger={null}
-                collapsible
-                collapsed={collapsed}
-                width={220}
-                className="!bg-white/70 !backdrop-blur-md !border-r !border-white/20 shadow-sm fixed left-0 top-0 bottom-0 z-50"
-                style={{ background: 'rgba(255,255,255,0.7)' }} // Fallback/Overwrite
-            >
-                <div className="h-16 flex items-center justify-center border-b border-gray-100/50">
-                    <span className={clsx("text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple transition-all duration-300", collapsed ? "scale-0 w-0" : "scale-100")}>
-                        AI Nexus
-                    </span>
-                    {collapsed && <RocketOutlined className="text-xl text-tech-blue" />}
-                </div>
-                <Menu
-                    mode="inline"
-                    defaultSelectedKeys={['/development']}
-                    selectedKeys={[location.pathname]}
-                    items={items}
-                    onClick={({ key }) => navigate(key.toString())}
-                    className="!bg-transparent border-none mt-4 px-2"
-                    style={{ background: 'transparent' }}
-                />
-            </Sider>
+        <Layout className="h-screen w-screen overflow-hidden flex flex-col bg-gray-50">
+            {/* 1. Global Header (Fixed at top) */}
+            <div className="h-16 flex-none flex items-center justify-between px-4 bg-white/80 backdrop-blur-md border-b border-gray-200 z-50">
+                <div className="flex items-center gap-4">
+                    {/* Logo Area */}
+                    <div className="flex items-center gap-2 w-[200px]">
+                        <RocketOutlined className="text-2xl text-tech-blue" />
+                        <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple">
+                            AI Nexus
+                        </span>
+                    </div>
 
-            {/* Main Content Area */}
-            <Layout className={clsx("transition-all duration-300 bg-transparent flex flex-col overflow-x-hidden", collapsed ? "ml-[80px] max-w-[calc(100vw-80px)]" : "ml-[220px] max-w-[calc(100vw-220px)]")}>
-                {/* Transparent Header */}
-                <div className="h-16 sticky top-0 z-40 px-6 flex items-center justify-between bg-white/50 backdrop-blur-sm border-b border-gray-100/30">
-                    <div className="text-lg cursor-pointer hover:text-tech-blue transition-colors" onClick={() => setCollapsed(!collapsed)}>
+                    {/* Collapse Trigger */}
+                    <div
+                        className="text-lg cursor-pointer hover:text-tech-blue transition-colors p-2 rounded-md hover:bg-gray-100"
+                        onClick={() => setCollapsed(!collapsed)}
+                    >
                         {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
                     </div>
-                    <div className="flex items-center gap-4">
-                        <div className="text-sm text-gray-500">Welcome, SanMu</div>
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-tech-blue to-tech-purple flex items-center justify-center text-white font-bold text-xs ring-2 ring-white shadow-lg">
-                            SM
-                        </div>
-                    </div>
                 </div>
 
-                <Content className="p-0 overflow-y-auto">
-                    {/* Breadcrumb could go here if needed, or inside pages */}
-                    <div className="min-h-[calc(100vh-64px)] w-full">
-                        <Outlet />
+                {/* Right Actions */}
+                <div className="flex items-center gap-4">
+                    <div className="text-sm text-gray-500">Welcome, SanMu</div>
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-tech-blue to-tech-purple flex items-center justify-center text-white font-bold text-xs ring-2 ring-white shadow-lg">
+                        SM
                     </div>
+                </div>
+            </div>
+
+            {/* 2. Main Body (Sidebar + Content) */}
+            <Layout className="flex-1 flex overflow-hidden bg-transparent">
+                {/* Sidebar */}
+                <Sider
+                    trigger={null}
+                    collapsible
+                    collapsed={collapsed}
+                    width={220}
+                    className="!bg-white !border-r !border-gray-200 overflow-y-auto custom-scrollbar flex-none"
+                    theme="light"
+                >
+                    <Menu
+                        mode="inline"
+                        defaultSelectedKeys={['/development']}
+                        selectedKeys={[location.pathname]}
+                        items={items}
+                        onClick={({ key }) => navigate(key.toString())}
+                        className="border-none !bg-transparent py-2"
+                    />
+                </Sider>
+
+                {/* Main Content Area (Scrollable) */}
+                <Content className="flex-1 overflow-y-auto bg-transparent p-0 relative" id="main-content-scroll">
+                    <Outlet />
                 </Content>
             </Layout>
         </Layout>
