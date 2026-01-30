@@ -7,7 +7,7 @@ import CardPro from '../components/base/CardPro';
 import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 import { mockInferenceServices } from '../data/mockInference';
-import type { InferenceService, InferenceVersion, InferencePod } from '../types/inferenceTypes';
+import type { InferenceService, InferenceVersion } from '../types/inferenceTypes';
 
 // 版本Pod下拉内容组件
 const VersionPodPopover: React.FC<{ version: InferenceVersion; onStartStop: (action: 'start' | 'stop') => void }> = ({ version, onStartStop }) => {
