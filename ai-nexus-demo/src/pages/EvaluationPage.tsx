@@ -8,65 +8,10 @@ import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
 // Mock Data for Evaluation Jobs
-const evaluationData = [
-    {
-        key: 'e1',
-        name: 'Llama2-Eval-MMLU',
-        group: 'NLP-Team',
-        status: 'Completed',
-        replicas: 1,
-        image: 'eval-harness:v1',
-        model: 'Llama2-7b-FineTune',
-        dataset: 'MMLU',
-        resources: 'GPU: 1x A100',
-        user: 'admin',
-        createdAt: '2026-01-28 10:00:00',
-        accuracy: '85.4%'
-    },
-    {
-        key: 'e2',
-        name: 'Qwen2-Eval-CMMLU',
-        group: 'NLP-Team',
-        status: 'Running',
-        replicas: 2,
-        replicaDetail: ['Running', 'Running'],
-        image: 'eval-harness:v2',
-        model: 'Qwen2-7b-LoRA',
-        dataset: 'CMMLU',
-        resources: 'GPU: 2x A100',
-        user: 'admin',
-        createdAt: '2026-01-29 09:00:00',
-        accuracy: '-'
-    },
-    {
-        key: 'e3',
-        name: 'ChatGLM3-Eval-CEval',
-        group: 'Research-Team',
-        status: 'Failed',
-        replicas: 1,
-        image: 'eval-harness:v1',
-        model: 'ChatGLM3-6b',
-        dataset: 'C-Eval',
-        resources: 'GPU: 1x A100',
-        user: 'researcher_1',
-        createdAt: '2026-01-27 14:30:00',
-        accuracy: '-'
-    },
-    {
-        key: 'e4',
-        name: 'Baichuan2-Eval-GSM8K',
-        group: 'Math-Team',
-        status: 'Pending',
-        replicas: 1,
-        image: 'eval-harness:v2',
-        model: 'Baichuan2-13b',
-        dataset: 'GSM8K',
-        resources: 'GPU: 2x A100',
-        user: 'math_expert',
-        createdAt: '2026-01-29 08:00:00',
-        accuracy: '-'
-    },
-];
+import { mockEvaluationJobs } from '../data/mockJobs';
+
+// Mock Data for Evaluation Jobs
+const evaluationData = mockEvaluationJobs;
 
 const EvaluationPage: React.FC = () => {
     const navigate = useNavigate();

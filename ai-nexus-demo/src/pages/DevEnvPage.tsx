@@ -8,65 +8,10 @@ import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
 // Mock Data for Dev Environments
-const devEnvData = [
-    {
-        key: '1',
-        name: 'Dev-Llama3-Finetune',
-        group: 'NLP-Team',
-        status: 'Mixed',
-        replicas: 4,
-        replicaDetail: ['Running', 'Running', 'Error', 'Pending'],
-        image: 'pytorch:2.1.0-cuda12.1',
-        resources: 'GPU: 1x A100',
-        user: 'admin',
-        createdAt: '2023-10-20 10:00:00',
-        endpoints: [
-            { type: 'Jupyter', url: 'https://jupyter-xxx.lab.com', instanceIdx: 0 },
-            { type: 'VSCode', url: 'https://vscode-xxx.lab.com', instanceIdx: 0 },
-            { type: 'SSH', url: 'ssh://10.244.1.6', instanceIdx: 1 },
-            { type: 'Monitor', url: 'http://monitor-xxx.lab.com', instanceIdx: 2 }
-        ],
-    },
-    {
-        key: '2',
-        name: 'Exp-ResNet-Training',
-        group: 'Medical-Research',
-        status: 'Stopped',
-        replicas: 1,
-        image: 'tensorflow:2.13.0',
-        resources: 'GPU: 2x T4',
-        user: 'dev_team',
-        createdAt: '2023-10-21 14:30:00',
-        endpoints: [],
-    },
-    {
-        key: '3',
-        name: 'Data-Preprocessing-Job',
-        group: 'CV-Team',
-        status: 'Pending',
-        replicas: 1,
-        image: 'python:3.10-slim',
-        resources: 'CPU: 8 Cores',
-        user: 'researcher_1',
-        createdAt: '2023-10-22 09:15:00',
-        endpoints: [],
-    },
-    {
-        key: '4',
-        name: 'Single-Debug-Env',
-        group: 'Algorithm-Team',
-        status: 'Running',
-        replicas: 1,
-        image: 'pytorch:2.0-cpu',
-        resources: 'CPU: 4 Cores',
-        user: 'algo_dev',
-        createdAt: '2023-10-23 11:20:00',
-        endpoints: [
-            { type: 'Terminal', url: 'https://term-xxx.lab.com', instanceIdx: 0 },
-            { type: 'TensorBoard', url: 'https://tb-xxx.lab.com', instanceIdx: 0 }
-        ],
-    },
-];
+import { mockDevJobs } from '../data/mockJobs';
+
+// Mock Data for Dev Environments
+const devEnvData = mockDevJobs;
 
 const DevEnvPage: React.FC = () => {
     const navigate = useNavigate();

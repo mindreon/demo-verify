@@ -8,47 +8,10 @@ import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
 // Mock Data for Fine-tuning Jobs
-const finetuneData = [
-    {
-        key: '1',
-        name: 'Qwen2-7b-LoRA',
-        group: 'NLP-Team',
-        status: 'Running',
-        replicas: 1,
-        image: 'qwen2-7b-lora:v1',
-        baseModel: 'Qwen2-7b',
-        dataset: 'custom-sft-data',
-        resources: 'GPU: 1x A100',
-        user: 'admin',
-        createdAt: '2023-10-24 12:00:00'
-    },
-    {
-        key: '2',
-        name: 'Llama3-QLoRA-Medical',
-        group: 'Medical-Research',
-        status: 'Completed',
-        replicas: 2,
-        image: 'llama3-qlora:v3',
-        baseModel: 'Llama3-8b',
-        dataset: 'medical-qa',
-        resources: 'GPU: 4x T4',
-        user: 'researcher_1',
-        createdAt: '2023-10-25 16:20:00'
-    },
-    {
-        key: '3',
-        name: 'ChatGLM4-Full-FT',
-        group: 'NLP-Team',
-        status: 'Failed',
-        replicas: 1,
-        image: 'chatglm4-ft:v1',
-        baseModel: 'ChatGLM4-9b',
-        dataset: 'identity-dataset',
-        resources: 'GPU: 8x A100',
-        user: 'dev_team',
-        createdAt: '2023-10-26 09:10:00'
-    },
-];
+import { mockFineTuneJobs } from '../data/mockJobs';
+
+// Mock Data for Fine-tuning Jobs
+const finetuneData = mockFineTuneJobs;
 
 const FineTunePage: React.FC = () => {
     const navigate = useNavigate();

@@ -8,49 +8,10 @@ import CardPro from '../components/base/CardPro';
 import TablePro from '../components/base/TablePro';
 import ButtonPro from '../components/base/ButtonPro';
 
+import { mockTrainingJobs } from '../data/mockJobs';
+
 // Mock Data for Training Jobs
-const trainingData = [
-    {
-        key: '1',
-        name: 'Llama2-7b-FineTune',
-        group: 'NLP-Team',
-        status: 'Running',
-        replicas: 2,
-        replicaDetail: ['Running', 'Running'],
-        image: 'llama2-7b-train:v1',
-        baseModel: 'Llama2-7b',
-        dataset: 'alpaca-zh',
-        resources: 'GPU: 8x A100',
-        user: 'admin',
-        createdAt: '2023-10-25 09:00:00'
-    },
-    {
-        key: '2',
-        name: 'ChatGLM3-LoRA',
-        group: 'NLP-Team',
-        status: 'Completed',
-        replicas: 1,
-        image: 'chatglm3-lora:v2',
-        baseModel: 'ChatGLM3-6b',
-        dataset: 'identity-dataset',
-        resources: 'GPU: 2x A100', // Mock
-        user: 'dev_team',
-        createdAt: '2023-10-26 10:30:00'
-    },
-    {
-        key: '3',
-        name: 'Baichuan2-SFT',
-        group: 'Medical-Research',
-        status: 'Failed',
-        replicas: 1,
-        image: 'baichuan2-sft:v1',
-        baseModel: 'Baichuan2-13b',
-        dataset: 'medical-dialogue',
-        resources: 'GPU: 4x A100', // Mock
-        user: 'researcher_1',
-        createdAt: '2023-10-27 15:45:00'
-    },
-];
+const trainingData = mockTrainingJobs;
 
 const TrainingPage: React.FC = () => {
     const navigate = useNavigate();
