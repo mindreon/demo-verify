@@ -980,7 +980,7 @@ const JobDetailPage: React.FC = () => {
                                                     <ButtonPro size="small" type="text" icon={<FileTextOutlined />}>下载完整日志</ButtonPro>
                                                 </Space>
                                             </div>
-                                            <div className="flex-1 bg-gray-900 rounded-lg p-6 font-mono text-xs text-gray-300 overflow-auto shadow-inner custom-scrollbar leading-relaxed">
+                                            <div className="flex-1 bg-gray-900 rounded-lg p-6 font-mono text-xs text-gray-300 overflow-auto shadow-inner custom-scrollbar leading-relaxed min-h-[calc(100vh-450px)]">
                                                 {selectedInstance.logs.map((log, i) => (
                                                     <div key={i} className="mb-1.5 hover:bg-gray-800/50 px-2 py-0.5 -mx-2 rounded transition-colors break-words">
                                                         <span className="text-gray-500 mr-4 select-none inline-block w-24">[{new Date().toLocaleTimeString()}]</span>

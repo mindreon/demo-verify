@@ -686,7 +686,7 @@ const LogsPanel: React.FC<{ service: InferenceService }> = ({ service }) => {
                 <ButtonPro icon={<FileTextOutlined />}>下载日志</ButtonPro>
             </div>
 
-            <div className="bg-gray-900 rounded-lg p-6 font-mono text-xs text-gray-300 h-[500px] overflow-auto">
+            <div className="bg-gray-900 rounded-lg p-6 font-mono text-xs text-gray-300 h-[calc(100vh-280px)] overflow-auto">
                 {mockLogs.map((log, i) => (
                     <div key={i} className="mb-1 hover:bg-gray-800/50 px-2 py-0.5 -mx-2 rounded">
                         {log}

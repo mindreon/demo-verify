@@ -246,7 +246,7 @@ const InferenceVersionDetailPage: React.FC = () => {
                                                 <ButtonPro size="small" type="text" icon={<FileTextOutlined />}>下载</ButtonPro>
                                             </Space>
                                         </div>
-                                        <div className="flex-1 bg-gray-900 rounded-lg p-4 font-mono text-xs text-gray-300 overflow-auto min-h-[300px]">
+                                        <div className="flex-1 bg-gray-900 rounded-lg p-4 font-mono text-xs text-gray-300 overflow-auto min-h-[calc(100vh-400px)]">
                                             {mockLogs.map((log, i) => (
                                                 <div key={i} className="mb-1 hover:bg-gray-800/50 px-2 py-0.5 -mx-2 rounded">
                                                     <span className="text-gray-500 mr-3">[{new Date().toLocaleTimeString()}]</span>

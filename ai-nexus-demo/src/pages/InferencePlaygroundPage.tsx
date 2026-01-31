@@ -40,8 +40,6 @@ interface PlaygroundHeaderProps {
     showHistoryToggle?: boolean;
     showHistory?: boolean;
     onToggleHistory?: () => void;
-    isFullscreen?: boolean;
-    onToggleFullscreen?: () => void;
 }
 
 const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
@@ -54,8 +52,6 @@ const PlaygroundHeader: React.FC<PlaygroundHeaderProps> = ({
     showHistoryToggle,
     showHistory,
     onToggleHistory,
-    isFullscreen,
-    onToggleFullscreen,
 }) => {
     return (
         <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0 shadow-sm z-10">
@@ -584,12 +580,10 @@ const ChatPlayground: React.FC<{
     onSelectSession: (s: InferenceSession) => void;
     onDeleteSession: (id: string) => void;
     isLoading: boolean;
-    isFullscreen?: boolean;
-    onToggleFullscreen?: () => void;
 }> = ({
     service, sessions, currentSessionId, messages,
     onSend, onNewSession, onSelectSession, onDeleteSession,
-    isLoading, isFullscreen, onToggleFullscreen
+    isLoading
 }) => {
         const messagesEndRef = useRef<HTMLDivElement>(null);
         const [showHistory, setShowHistory] = useState(true);
@@ -615,7 +609,7 @@ const ChatPlayground: React.FC<{
         };
 
         return (
-            <div className={`h-full flex ${isFullscreen ? 'fixed inset-0 z-50 bg-white' : ''}`}>
+            <div className="h-full flex overflow-hidden">
                 {/* 左侧：历史记录 */}
                 {showHistory && (
                     <div className="w-72 border-r border-gray-200 shrink-0 flex flex-col overflow-hidden">
@@ -644,15 +638,6 @@ const ChatPlayground: React.FC<{
                             <>
                                 <div className="h-4 w-px bg-gray-200 mx-2" />
                                 <ButtonPro type="text" icon={<SettingOutlined />} />
-                                {onToggleFullscreen && (
-                                    <ButtonPro
-                                        type="text"
-                                        icon={isFullscreen ? <CompressOutlined /> : <ExpandOutlined />}
-                                        onClick={onToggleFullscreen}
-                                    >
-                                        {isFullscreen ? '退出全屏' : '全屏'}
-                                    </ButtonPro>
-                                )}
                             </>
                         }
                     />
@@ -1343,40 +1328,26 @@ def hello_world():
         if (service.type === 'custom') {
             return <CustomInferencePlayground service={service} />;
         }
+        // Chat/Text/LLM/ImageGen types
+        if (service.type === 'text' || service.type === 'llm' || service.type === 'image-gen') {
+            return (
+                <ChatPlayground
+                    service={service}
+                    sessions={sessions}
+                    currentSessionId={currentSessionId}
+                    messages={messages}
+                    onSend={handleSend}
+                    onNewSession={handleNewSession}
+                    onSelectSession={handleSelectSession}
+                    onDeleteSession={handleDeleteSession}
+                    isLoading={isLoading}
+                />
+            );
+        }
         return null;
     };
 
-    // Chat/Text services handled specially (No Tabs, Separate Fullscreen Logic)
-    if (service.type === 'text' || service.type === 'llm' || service.type === 'image-gen') {
-        return (
-            <div className="h-full w-full flex flex-col bg-white">
-                <div className="flex-none px-4 py-3 border-b border-gray-200 bg-gray-50">
-                    <Breadcrumb
-                        items={[
-                            { title: <Link to="/inference">推理服务</Link> },
-                            { title: <Link to={`/inference/${id}`}>{service.name}</Link> },
-                            { title: '在线推理' },
-                        ]}
-                    />
-                </div>
-                <div className="flex-1 overflow-hidden">
-                    <ChatPlayground
-                        service={service}
-                        sessions={sessions}
-                        currentSessionId={currentSessionId}
-                        messages={messages}
-                        onSend={handleSend}
-                        onNewSession={handleNewSession}
-                        onSelectSession={handleSelectSession}
-                        onDeleteSession={handleDeleteSession}
-                        isLoading={isLoading}
-                        isFullscreen={isFullscreen}
-                        onToggleFullscreen={toggleFullscreen}
-                    />
-                </div>
-            </div>
-        );
-    }
+    // 所有类型统一使用带 Tabs 的布局
 
     const items = [
         {
