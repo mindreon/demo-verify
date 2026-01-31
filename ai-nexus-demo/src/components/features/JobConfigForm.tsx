@@ -367,39 +367,39 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
                 title="选择参数模板"
                 open={isModalOpen}
                 onCancel={() => setIsModalOpen(false)}
-                width={1200}
+                width={1400}
                 onOk={handleImport}
                 okText={`导入选中参数(${selectedRowKeys.length})`}
                 cancelText="取消"
             >
-                <div className="flex h-[600px] border border-gray-200 rounded-lg overflow-hidden">
+                <div className="flex h-[650px] border border-gray-200 rounded-lg overflow-hidden">
                     {/* Left Sidebar: Templates */}
-                    <div className="w-1/4 border-r border-gray-200 bg-gray-50 overflow-y-auto">
+                    <div className="w-72 border-r border-gray-200 bg-gray-50 overflow-y-auto flex-shrink-0">
                         {templates.map((t, idx) => (
                             <div
                                 key={idx}
-                                className={`p - 4 border - b border - gray - 100 cursor - pointer transition - colors ${idx === activeTemplateIndex ? 'bg-white border-l-4 border-l-tech-blue shadow-sm' : 'hover:bg-gray-100'} `}
+                                className={`p-5 border-b border-gray-100 cursor-pointer transition-colors ${idx === activeTemplateIndex ? 'bg-white border-l-4 border-l-tech-blue shadow-sm' : 'hover:bg-gray-100'}`}
                                 onClick={() => setActiveTemplateIndex(idx)}
                             >
-                                <div className={`font - medium mb - 1 ${idx === activeTemplateIndex ? 'text-tech-blue' : 'text-gray-700'} `}>{t.name}</div>
-                                <div className="text-xs text-gray-400 line-clamp-2">{t.desc}</div>
-                                <div className="mt-2">
-                                    <Tag className="m-0 text-[10px]">{t.params.length} 参数</Tag>
+                                <div className={`font-medium text-base mb-2 ${idx === activeTemplateIndex ? 'text-tech-blue' : 'text-gray-700'}`}>{t.name}</div>
+                                <div className="text-sm text-gray-400 line-clamp-2 leading-relaxed">{t.desc}</div>
+                                <div className="mt-3">
+                                    <Tag className="m-0 text-xs">{t.params.length} 参数</Tag>
                                 </div>
                             </div>
                         ))}
                     </div>
 
                     {/* Right Content: Parameters Table */}
-                    <div className="w-3/4 flex flex-col bg-white">
-                        <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+                    <div className="flex-1 flex flex-col bg-white min-w-0 overflow-hidden">
+                        <div className="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center flex-shrink-0">
                             <div>
-                                <div className="font-medium text-gray-800">{activeTemplate.name}</div>
-                                <div className="text-xs text-gray-500">{activeTemplate.desc}</div>
+                                <div className="font-semibold text-lg text-gray-800">{activeTemplate.name}</div>
+                                <div className="text-sm text-gray-500 mt-1">{activeTemplate.desc}</div>
                             </div>
                             <Button type="text" size="small" className="text-tech-blue" onClick={() => setSelectedRowKeys(activeTemplate.params.map(p => p.key))}>全选</Button>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-0">
+                        <div className="flex-1 overflow-auto">
                             <Table
                                 rowSelection={{
                                     selectedRowKeys,
@@ -410,7 +410,6 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
                                 size="middle"
                                 pagination={false}
                                 rowKey="key"
-                                scroll={{ y: 500 }}
                                 className="border-none"
                             />
                         </div>
