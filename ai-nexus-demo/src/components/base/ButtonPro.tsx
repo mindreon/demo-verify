@@ -7,12 +7,13 @@ interface ButtonProProps extends ButtonProps {
     gradient?: boolean;
 }
 
-const ButtonPro: React.FC<ButtonProProps> = ({ gradient, className, children, type = 'default', ...props }) => {
+const ButtonPro = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProProps>(({ gradient, className, children, type = 'default', ...props }, ref) => {
     // Premium gradient style
     const isGradient = gradient || (type === 'primary' && gradient !== false);
 
     return (
         <Button
+            ref={ref}
             type={type}
             className={clsx(
                 // Base styles
@@ -36,6 +37,8 @@ const ButtonPro: React.FC<ButtonProProps> = ({ gradient, className, children, ty
             {children}
         </Button>
     );
-};
+});
+
+ButtonPro.displayName = 'ButtonPro';
 
 export default ButtonPro;

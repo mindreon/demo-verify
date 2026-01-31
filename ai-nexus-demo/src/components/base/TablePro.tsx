@@ -136,7 +136,7 @@ function TablePro<T extends object>({
             {extra}
             {enableColumnConfig && (
                 <Dropdown
-                    dropdownRender={() => columnConfigDropdown}
+                    popupRender={() => columnConfigDropdown}
                     trigger={['click']}
                     placement="bottomRight"
                 >

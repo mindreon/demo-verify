@@ -66,8 +66,8 @@ const ModelList: React.FC = () => {
                             </Space>
                         )
                     },
-                    { title: '最新版本', dataIndex: 'version', render: t => <Tag color="blue" bordered={false} className="px-2 py-0.5 rounded-full">{t}</Tag> },
-                    { title: '格式', dataIndex: 'format', render: t => <Tag bordered={false} className="bg-gray-100 text-gray-500">{t}</Tag> },
+                    { title: '最新版本', dataIndex: 'version', render: t => <Tag color="blue" variant="filled" className="px-2 py-0.5 rounded-full">{t}</Tag> },
+                    { title: '格式', dataIndex: 'format', render: t => <Tag variant="filled" className="bg-gray-100 text-gray-500">{t}</Tag> },
                     { title: '大小', dataIndex: 'size' },
                     { title: '更新时间', dataIndex: 'updated', render: t => <span className="text-gray-400">{t}</span> },
                     { title: '发布者', dataIndex: 'author', render: t => <span className="font-medium">{t}</span> },
@@ -104,9 +104,9 @@ const ModelDetail: React.FC = () => {
                                     <span>{model.updated}</span>
                                 </div>
                                 <div className="flex gap-2">
-                                    <Tag bordered={false} className="bg-blue-50 text-blue-600 px-3 py-1">{model.format}</Tag>
-                                    <Tag bordered={false} className="bg-gray-100 text-gray-600 px-3 py-1">{model.size}</Tag>
-                                    <Tag bordered={false} color="green" className="px-3 py-1">Public</Tag>
+                                    <Tag variant="filled" className="bg-blue-50 text-blue-600 px-3 py-1">{model.format}</Tag>
+                                    <Tag variant="filled" className="bg-gray-100 text-gray-600 px-3 py-1">{model.size}</Tag>
+                                    <Tag variant="filled" color="green" className="px-3 py-1">Public</Tag>
                                 </div>
                             </div>
                         </div>
@@ -145,7 +145,7 @@ const ModelDetail: React.FC = () => {
                                     ]} renderItem={item => (
                                         <List.Item extra={<ButtonPro size="small">回滚</ButtonPro>}>
                                             <List.Item.Meta
-                                                title={<Space><Tag color="geekblue" bordered={false}>{item.ver}</Tag> <span className="text-gray-400 text-sm">{item.date}</span></Space>}
+                                                title={<Space><Tag color="geekblue" variant="filled">{item.ver}</Tag> <span className="text-gray-400 text-sm">{item.date}</span></Space>}
                                                 description={item.note}
                                             />
                                         </List.Item>

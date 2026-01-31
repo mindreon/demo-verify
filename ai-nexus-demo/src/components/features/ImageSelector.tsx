@@ -81,14 +81,14 @@ const ImageSelector: React.FC<ImageSelectorProps> = ({ value, onChange }) => {
                             <div className="flex items-center gap-2">
                                 <span className="font-medium text-gray-800">{selectedImage.name}:{selectedImage.version}</span>
                                 {selectedImage.source === 'personal' && (
-                                    <Tag color="purple" bordered={false} className="text-xs px-1.5 py-0 m-0">我的</Tag>
+                                    <Tag color="purple" variant="filled" className="text-xs px-1.5 py-0 m-0">我的</Tag>
                                 )}
                             </div>
                             <div className="text-xs text-gray-400 truncate">{selectedImage.description}</div>
                         </div>
                         <div className="flex gap-1">
                             {selectedImage.architectures.slice(0, 2).map(arch => (
-                                <Tag key={arch} color={archColors[arch]} bordered={false} className="text-xs px-1.5 py-0 m-0">
+                                <Tag key={arch} color={archColors[arch]} variant="filled" className="text-xs px-1.5 py-0 m-0">
                                     {arch}
                                 </Tag>
                             ))}
@@ -235,11 +235,11 @@ const ImageSelector: React.FC<ImageSelectorProps> = ({ value, onChange }) => {
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-center gap-2 mb-1">
                                                             <span className="font-medium text-gray-800">{img.name}</span>
-                                                            <Tag bordered={false} className="text-xs px-1.5 py-0 m-0 bg-gray-100">
+                                                            <Tag variant="filled" className="text-xs px-1.5 py-0 m-0 bg-gray-100">
                                                                 {img.version}
                                                             </Tag>
                                                             {img.source === 'personal' && (
-                                                                <Tag color="purple" bordered={false} className="text-xs px-1.5 py-0 m-0">
+                                                                <Tag color="purple" variant="filled" className="text-xs px-1.5 py-0 m-0">
                                                                     <UserOutlined className="mr-0.5" />我的
                                                                 </Tag>
                                                             )}
@@ -259,7 +259,7 @@ const ImageSelector: React.FC<ImageSelectorProps> = ({ value, onChange }) => {
                                                                     <Tag
                                                                         key={arch}
                                                                         color={archColors[arch]}
-                                                                        bordered={false}
+                                                                        variant="filled"
                                                                         className="text-xs px-1.5 py-0 m-0"
                                                                     >
                                                                         {arch}

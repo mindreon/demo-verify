@@ -308,7 +308,7 @@ const ImageCard: React.FC<{
                 )}
             </div>
             {image.source === 'personal' && (
-                <Tag color="purple" bordered={false} className="text-xs px-1.5 py-0 m-0">
+                <Tag color="purple" variant="filled" className="text-xs px-1.5 py-0 m-0">
                     <UserOutlined className="mr-1" />我的
                 </Tag>
             )}
@@ -344,12 +344,12 @@ const ImageCard: React.FC<{
         {/* 架构标签 */}
         <div className="flex flex-wrap gap-1 mb-3">
             {image.architectures.slice(0, 3).map(arch => (
-                <Tag key={arch} color={archColors[arch] || 'default'} bordered={false} className="text-xs px-2 py-0 m-0">
+                <Tag key={arch} color={archColors[arch] || 'default'} variant="filled" className="text-xs px-2 py-0 m-0">
                     {arch}
                 </Tag>
             ))}
             {image.architectures.length > 3 && (
-                <Tag bordered={false} className="text-xs px-2 py-0 m-0 bg-gray-100">
+                <Tag variant="filled" className="text-xs px-2 py-0 m-0 bg-gray-100">
                     +{image.architectures.length - 3}
                 </Tag>
             )}
@@ -637,7 +637,7 @@ const ImageRegistryList: React.FC = () => {
                             <Collapse
                                 defaultActiveKey={['trusted', 'categories', 'architectures']}
                                 ghost
-                                expandIconPosition="end"
+                                expandIconPlacement="end"
                                 className="filter-collapse bg-transparent"
                                 items={[
                                     {

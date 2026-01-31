@@ -27,6 +27,7 @@ import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { mockResourcePools } from '../data/mockResources';
+import SaveCommonConfigModal from '../components/features/SaveCommonConfigModal';
 
 
 // Mock data for job detail
@@ -761,6 +762,7 @@ const JobDetailPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState('instances');
     const [detailView, setDetailView] = useState('connection');
     const [selectedInstanceName, setSelectedInstanceName] = useState<string>('');
+    const [isSaveCommonModalOpen, setIsSaveCommonModalOpen] = useState(false);
 
     // Mock Data Logic
     // If we're in development mode and the ID is '1' (common mock ID), map it to 'dev-1' for better demo data
@@ -1017,6 +1019,15 @@ const JobDetailPage: React.FC = () => {
                     <CardPro
                         title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
                         className="shadow-sm"
+                        extra={
+                            <ButtonPro
+                                size="small"
+                                icon={<FolderOutlined />}
+                                onClick={() => setIsSaveCommonModalOpen(true)}
+                            >
+                                保存到常用配置
+                            </ButtonPro>
+                        }
                     >
                         <Descriptions column={2} bordered size="small" labelStyle={{ width: '150px' }}>
                             <Descriptions.Item label="基础模型">{job.config.baseModel || '-'}</Descriptions.Item>
@@ -1293,6 +1304,14 @@ const JobDetailPage: React.FC = () => {
                     size="large"
                 />
             </CardPro>
+
+            {/* Save Common Config Modal */}
+            <SaveCommonConfigModal
+                open={isSaveCommonModalOpen}
+                onClose={() => setIsSaveCommonModalOpen(false)}
+                config={job.config as any}
+                defaultCategory={type as any}
+            />
 
         </PageContainer>
     );
