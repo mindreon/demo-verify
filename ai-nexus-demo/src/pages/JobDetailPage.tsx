@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table } from 'antd'; // Added Select
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table } from 'antd';
 import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -27,6 +27,7 @@ import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { mockResourcePools } from '../data/mockResources';
+
 
 // Mock data for job detail
 const mockJobData: Record<string, {
@@ -1035,7 +1036,7 @@ const JobDetailPage: React.FC = () => {
                         className="shadow-sm"
                     >
                         <div className="space-y-6">
-                            {/* Parameters */}
+                            {/* Hyperparameters */}
                             <div>
                                 <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-blue pl-3">参数配置</div>
                                 <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">

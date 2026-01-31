@@ -54,6 +54,8 @@ export interface JobConfigValues {
 interface JobConfigFormProps {
     form: FormInstance<JobConfigValues>;
     showSaveButton?: boolean;
+    readOnly?: boolean;
+    hideResources?: boolean;
 }
 
 // Local mock data removed in favor of shared mockResources.ts
@@ -420,7 +422,7 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
     );
 };
 
-const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false }) => {
+const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false, readOnly = false, hideResources = false }) => {
     // Watch resourcePool directly
     const selectedPoolId = Form.useWatch('resourcePool', form);
     const [isCommonConfigModalOpen, setIsCommonConfigModalOpen] = useState(false);
@@ -502,6 +504,7 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
     return (
         <>
             <Form form={form} layout="vertical"
+                disabled={readOnly}
                 initialValues={{
                     arch: 'amd64',
                     resourcePool: 'pool-default', // Updated default ID
@@ -515,7 +518,7 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                 size="large" className="p-0">
                 <div className="space-y-6">
                     {/* Save Config Button - Load button now in page header */}
-                    {showSaveButton && (
+                    {showSaveButton && !readOnly && (
                         <div className="flex justify-end">
                             <ButtonPro
                                 type="primary"
@@ -810,186 +813,188 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                     </CardPro>
 
                     {/* Section 3: Resource Config */}
-                    <CardPro
-                        title={<><CloudServerOutlined className="mr-2 text-tech-purple" />资源配置</>}
-                        className="shadow-sm"
-                    >
-                        <Row gutter={24}>
-                            {/* Left Column: Resource Pool Card */}
-                            <Col xs={24} lg={9}>
-                                <div className="flex justify-between items-center mb-2">
-                                    <div className="text-gray-500 text-sm">资源池 (Resource Pool)</div>
-                                    <Button type="link" size="small" onClick={() => setIsResourcePoolModalOpen(true)}>选择资源池</Button>
-                                </div>
-                                <Form.Item name="resourcePool" noStyle>
-                                    <ResourcePoolSelector
-                                        open={isResourcePoolModalOpen}
-                                        onOpenChange={setIsResourcePoolModalOpen}
-                                    />
-                                </Form.Item>
+                    {!hideResources && (
+                        <CardPro
+                            title={<><CloudServerOutlined className="mr-2 text-tech-purple" />资源配置</>}
+                            className="shadow-sm"
+                        >
+                            <Row gutter={24}>
+                                {/* Left Column: Resource Pool Card */}
+                                <Col xs={24} lg={9}>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <div className="text-gray-500 text-sm">资源池 (Resource Pool)</div>
+                                        <Button type="link" size="small" onClick={() => setIsResourcePoolModalOpen(true)}>选择资源池</Button>
+                                    </div>
+                                    <Form.Item name="resourcePool" noStyle>
+                                        <ResourcePoolSelector
+                                            open={isResourcePoolModalOpen}
+                                            onOpenChange={setIsResourcePoolModalOpen}
+                                        />
+                                    </Form.Item>
 
-                                {/* Node Eligibility Button */}
-                                <div className="mt-2">
-                                    <Button type="dashed" block onClick={() => setIsNodeListModalOpen(true)}>Available Nodes (可用节点)</Button>
-                                    <NodeEligibilityList
-                                        open={isNodeListModalOpen}
-                                        onClose={() => setIsNodeListModalOpen(false)}
-                                        nodes={mockNodes}
-                                        required={{
-                                            cpu: Form.useWatch('cpu', form) || 0,
-                                            memory: Form.useWatch('memory', form) || 0,
-                                            gpu: Form.useWatch('gpu', form) || 0,
-                                            acceleratorModel: Form.useWatch('acceleratorModel', form),
-                                        }}
-                                    />
-                                </div>
-                            </Col>
+                                    {/* Node Eligibility Button */}
+                                    <div className="mt-2">
+                                        <Button type="dashed" block onClick={() => setIsNodeListModalOpen(true)}>Available Nodes (可用节点)</Button>
+                                        <NodeEligibilityList
+                                            open={isNodeListModalOpen}
+                                            onClose={() => setIsNodeListModalOpen(false)}
+                                            nodes={mockNodes}
+                                            required={{
+                                                cpu: Form.useWatch('cpu', form) || 0,
+                                                memory: Form.useWatch('memory', form) || 0,
+                                                gpu: Form.useWatch('gpu', form) || 0,
+                                                acceleratorModel: Form.useWatch('acceleratorModel', form),
+                                            }}
+                                        />
+                                    </div>
+                                </Col>
 
-                            {/* Right Column: Configuration Inputs */}
-                            <Col xs={24} lg={15}>
-                                <div className="space-y-4">
-                                    {/* Architecture */}
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">计算架构</div>
-                                        <div className="flex-1">
-                                            <Form.Item
-                                                name="arch"
-                                                className="mb-0"
-                                                rules={[
-                                                    { required: true, message: '请选择计算架构' },
-                                                    ({ getFieldValue }) => ({
-                                                        validator(_, value) {
-                                                            const image = getFieldValue('image');
-                                                            if (!image) return Promise.resolve();
-                                                            const supported = getSupportedArchitectures(image);
-                                                            if (!value || supported.includes(value)) {
-                                                                return Promise.resolve();
+                                {/* Right Column: Configuration Inputs */}
+                                <Col xs={24} lg={15}>
+                                    <div className="space-y-4">
+                                        {/* Architecture */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-32 text-right text-gray-600 font-medium shrink-0">计算架构</div>
+                                            <div className="flex-1">
+                                                <Form.Item
+                                                    name="arch"
+                                                    className="mb-0"
+                                                    rules={[
+                                                        { required: true, message: '请选择计算架构' },
+                                                        ({ getFieldValue }) => ({
+                                                            validator(_, value) {
+                                                                const image = getFieldValue('image');
+                                                                if (!image) return Promise.resolve();
+                                                                const supported = getSupportedArchitectures(image);
+                                                                if (!value || supported.includes(value)) {
+                                                                    return Promise.resolve();
+                                                                }
+                                                                return Promise.reject(new Error(`当前镜像不支持该架构，仅支持: ${supported.join(', ')}`));
+                                                            },
+                                                        }),
+                                                    ]}
+                                                >
+                                                    <Select placeholder="选择架构">
+                                                        <Option value="amd64">AMD64 (x86_64)</Option>
+                                                        <Option value="arm64">ARM64 (aarch64)</Option>
+                                                    </Select>
+                                                </Form.Item>
+                                            </div>
+                                        </div>
+
+                                        {/* CPU */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-32 text-right text-gray-600 font-medium shrink-0">CPU</div>
+                                            <div className="flex-1">
+                                                <Form.Item name="cpu" className="mb-0">
+                                                    <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
+                                                </Form.Item>
+                                            </div>
+                                        </div>
+
+                                        {/* Memory */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-32 text-right text-gray-600 font-medium shrink-0">内存</div>
+                                            <div className="flex-1">
+                                                <Form.Item name="memory" className="mb-0">
+                                                    <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
+                                                </Form.Item>
+                                            </div>
+                                        </div>
+
+                                        {/* Accelerator */}
+                                        {poolInfo.accelerators.length > 0 && (
+                                            <>
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡型号</div>
+                                                    <div className="flex-1">
+                                                        <Form.Item name="acceleratorModel" rules={[{ required: true }]} className="mb-0">
+                                                            <Select
+                                                                options={poolInfo.accelerators.map(a => ({
+                                                                    label: a.label,
+                                                                    value: a.value
+                                                                }))}
+                                                                disabled={poolInfo.accelerators.length === 1}
+                                                            />
+                                                        </Form.Item>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡数量</div>
+                                                    <div className="flex-1">
+                                                        <Form.Item name="gpu" className="mb-0">
+                                                            <InputNumber
+                                                                min={0}
+                                                                max={(() => {
+                                                                    const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
+                                                                    return selected ? (selected.total - selected.used) : 0;
+                                                                })()}
+                                                                addonAfter="Cards"
+                                                                className="w-full"
+                                                            />
+                                                        </Form.Item>
+                                                    </div>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {/* Network */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-32 text-right text-gray-600 font-medium shrink-0">网卡接口</div>
+                                            <div className="flex-1">
+                                                <Form.Item name="network" className="mb-0">
+                                                    <Select placeholder="选择网络接口">
+                                                        <Option value="eth0">eth0 (Default)</Option>
+                                                        <Option value="ib0">InfiniBand (ib0)</Option>
+                                                    </Select>
+                                                </Form.Item>
+                                            </div>
+                                        </div>
+
+                                        {/* Replicas */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-32 text-right text-gray-600 font-medium shrink-0">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    实例数量
+                                                    {(() => {
+                                                        const cpu = Form.useWatch('cpu', form) || 0;
+                                                        const mem = Form.useWatch('memory', form) || 0;
+                                                        const gpu = Form.useWatch('gpu', form) || 0;
+
+                                                        let maxReplicas = 999;
+                                                        if (cpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.cpuFree / cpu));
+                                                        if (mem > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.memFree / mem));
+
+                                                        // Check accelerator limit
+                                                        if (gpu > 0 && acceleratorModel) {
+                                                            const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
+                                                            if (selected) {
+                                                                const free = selected.total - selected.used;
+                                                                maxReplicas = Math.min(maxReplicas, Math.floor(free / gpu));
                                                             }
-                                                            return Promise.reject(new Error(`当前镜像不支持该架构，仅支持: ${supported.join(', ')}`));
-                                                        },
-                                                    }),
-                                                ]}
-                                            >
-                                                <Select placeholder="选择架构">
-                                                    <Option value="amd64">AMD64 (x86_64)</Option>
-                                                    <Option value="arm64">ARM64 (aarch64)</Option>
-                                                </Select>
-                                            </Form.Item>
-                                        </div>
-                                    </div>
-
-                                    {/* CPU */}
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">CPU</div>
-                                        <div className="flex-1">
-                                            <Form.Item name="cpu" className="mb-0">
-                                                <InputNumber min={1} max={poolInfo.cpuFree} addonAfter="Cores" className="w-full" />
-                                            </Form.Item>
-                                        </div>
-                                    </div>
-
-                                    {/* Memory */}
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">内存</div>
-                                        <div className="flex-1">
-                                            <Form.Item name="memory" className="mb-0">
-                                                <InputNumber min={1} max={poolInfo.memFree} addonAfter="GiB" className="w-full" />
-                                            </Form.Item>
-                                        </div>
-                                    </div>
-
-                                    {/* Accelerator */}
-                                    {poolInfo.accelerators.length > 0 && (
-                                        <>
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡型号</div>
-                                                <div className="flex-1">
-                                                    <Form.Item name="acceleratorModel" rules={[{ required: true }]} className="mb-0">
-                                                        <Select
-                                                            options={poolInfo.accelerators.map(a => ({
-                                                                label: a.label,
-                                                                value: a.value
-                                                            }))}
-                                                            disabled={poolInfo.accelerators.length === 1}
-                                                        />
-                                                    </Form.Item>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-32 text-right text-gray-600 font-medium shrink-0">加速卡数量</div>
-                                                <div className="flex-1">
-                                                    <Form.Item name="gpu" className="mb-0">
-                                                        <InputNumber
-                                                            min={0}
-                                                            max={(() => {
-                                                                const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
-                                                                return selected ? (selected.total - selected.used) : 0;
-                                                            })()}
-                                                            addonAfter="Cards"
-                                                            className="w-full"
-                                                        />
-                                                    </Form.Item>
-                                                </div>
-                                            </div>
-                                        </>
-                                    )}
-
-                                    {/* Network */}
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">网卡接口</div>
-                                        <div className="flex-1">
-                                            <Form.Item name="network" className="mb-0">
-                                                <Select placeholder="选择网络接口">
-                                                    <Option value="eth0">eth0 (Default)</Option>
-                                                    <Option value="ib0">InfiniBand (ib0)</Option>
-                                                </Select>
-                                            </Form.Item>
-                                        </div>
-                                    </div>
-
-                                    {/* Replicas */}
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-32 text-right text-gray-600 font-medium shrink-0">
-                                            <div className="flex items-center justify-end gap-1">
-                                                实例数量
-                                                {(() => {
-                                                    const cpu = Form.useWatch('cpu', form) || 0;
-                                                    const mem = Form.useWatch('memory', form) || 0;
-                                                    const gpu = Form.useWatch('gpu', form) || 0;
-
-                                                    let maxReplicas = 999;
-                                                    if (cpu > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.cpuFree / cpu));
-                                                    if (mem > 0) maxReplicas = Math.min(maxReplicas, Math.floor(poolInfo.memFree / mem));
-
-                                                    // Check accelerator limit
-                                                    if (gpu > 0 && acceleratorModel) {
-                                                        const selected = poolInfo.accelerators.find(a => (a.model || a.type) === acceleratorModel);
-                                                        if (selected) {
-                                                            const free = selected.total - selected.used;
-                                                            maxReplicas = Math.min(maxReplicas, Math.floor(free / gpu));
                                                         }
-                                                    }
 
-                                                    maxReplicas = Math.max(0, maxReplicas);
+                                                        maxReplicas = Math.max(0, maxReplicas);
 
-                                                    return <span className="text-xs text-tech-blue bg-blue-50 px-1 py-0.5 rounded">Max: {maxReplicas}</span>;
-                                                })()}
+                                                        return <span className="text-xs text-tech-blue bg-blue-50 px-1 py-0.5 rounded">Max: {maxReplicas}</span>;
+                                                    })()}
+                                                </div>
+                                            </div>
+                                            <div className="flex-1">
+                                                <Form.Item
+                                                    name="replicas"
+                                                    initialValue={1}
+                                                    className="mb-0"
+                                                >
+                                                    <InputNumber min={1} className="w-full" />
+                                                </Form.Item>
                                             </div>
                                         </div>
-                                        <div className="flex-1">
-                                            <Form.Item
-                                                name="replicas"
-                                                initialValue={1}
-                                                className="mb-0"
-                                            >
-                                                <InputNumber min={1} className="w-full" />
-                                            </Form.Item>
-                                        </div>
                                     </div>
-                                </div>
-                            </Col>
-                        </Row>
-                    </CardPro>
+                                </Col>
+                            </Row>
+                        </CardPro>
+                    )}
                 </div>
             </Form >
 

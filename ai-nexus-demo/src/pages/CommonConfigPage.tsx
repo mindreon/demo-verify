@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Space, Tag, Modal, Form, Input, Select, Popconfirm, message } from 'antd';
-import { PlusOutlined, ReloadOutlined, DeleteOutlined, EyeOutlined, SettingOutlined, EditOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
@@ -22,8 +22,6 @@ const CommonConfigPage: React.FC = () => {
     const [configs, setConfigs] = useState<CommonConfig[]>(getCommonConfigs());
     const [filterCategory, setFilterCategory] = useState<ConfigCategory | 'all'>('all');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [selectedConfig, setSelectedConfig] = useState<CommonConfig | null>(null);
     const [form] = Form.useForm();
 
     const filteredConfigs = useMemo(() => {
@@ -55,20 +53,18 @@ const CommonConfigPage: React.FC = () => {
         });
     };
 
-    const handleViewDetail = (record: CommonConfig) => {
-        setSelectedConfig(record);
-        setIsDetailModalOpen(true);
-    };
-
     const columns = [
         {
             title: '配置名称',
             dataIndex: 'name',
             key: 'name',
             render: (text: string, record: CommonConfig) => (
-                <div className="flex items-center gap-2">
+                <div
+                    className="flex items-center gap-2 cursor-pointer group"
+                    onClick={() => navigate(`/configs/${record.id}/edit`)}
+                >
                     {record.icon && <span className="text-lg">{record.icon}</span>}
-                    <span className="font-medium text-gray-800">{text}</span>
+                    <span className="font-medium text-tech-blue group-hover:underline">{text}</span>
                     {record.isBuiltIn && <Tag color="default" className="text-xs">内置</Tag>}
                 </div>
             ),
@@ -106,26 +102,6 @@ const CommonConfigPage: React.FC = () => {
             key: 'action',
             render: (_: unknown, record: CommonConfig) => (
                 <Space size="middle">
-                    <ButtonPro
-                        type="link"
-                        size="small"
-                        icon={<EyeOutlined />}
-                        className="p-0 text-tech-blue"
-                        onClick={() => handleViewDetail(record)}
-                    >
-                        详情
-                    </ButtonPro>
-                    {!record.isBuiltIn && (
-                        <ButtonPro
-                            type="link"
-                            size="small"
-                            icon={<EditOutlined />}
-                            className="p-0 text-orange-500"
-                            onClick={() => navigate(`/configs/${record.id}/edit`)}
-                        >
-                            编辑
-                        </ButtonPro>
-                    )}
                     {!record.isBuiltIn && (
                         <Popconfirm
                             title="确定删除此配置？"
@@ -136,6 +112,7 @@ const CommonConfigPage: React.FC = () => {
                             </ButtonPro>
                         </Popconfirm>
                     )}
+                    {record.isBuiltIn && <span className="text-gray-300">-</span>}
                 </Space>
             ),
         },
@@ -225,47 +202,6 @@ const CommonConfigPage: React.FC = () => {
                         <TextArea rows={3} placeholder="配置描述信息" />
                     </Form.Item>
                 </Form>
-            </Modal>
-
-            {/* Detail Modal */}
-            <Modal
-                title={
-                    <div className="flex items-center gap-2">
-                        {selectedConfig?.icon && <span className="text-xl">{selectedConfig.icon}</span>}
-                        <span>{selectedConfig?.name}</span>
-                    </div>
-                }
-                open={isDetailModalOpen}
-                onCancel={() => setIsDetailModalOpen(false)}
-                footer={null}
-                width={600}
-            >
-                {selectedConfig && (
-                    <div className="mt-4">
-                        <div className="grid grid-cols-2 gap-4 mb-4">
-                            <div>
-                                <span className="text-gray-500">类型：</span>
-                                <Tag color={categoryColors[selectedConfig.category]}>
-                                    {categoryLabels[selectedConfig.category]}
-                                </Tag>
-                            </div>
-                            <div>
-                                <span className="text-gray-500">来源：</span>
-                                <Tag>{selectedConfig.isBuiltIn ? '内置' : '用户创建'}</Tag>
-                            </div>
-                        </div>
-                        <div className="mb-4">
-                            <span className="text-gray-500">描述：</span>
-                            <p className="mt-1">{selectedConfig.description || '-'}</p>
-                        </div>
-                        <div>
-                            <span className="text-gray-500">配置详情：</span>
-                            <pre className="mt-2 p-4 bg-gray-50 rounded-lg text-xs overflow-auto max-h-64">
-                                {JSON.stringify(selectedConfig.config, null, 2)}
-                            </pre>
-                        </div>
-                    </div>
-                )}
             </Modal>
         </PageContainer>
     );
