@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Slider, InputNumber, Select, Table, Space, Progress, Switch, Dropdown, message, Tooltip as AntTooltip } from 'antd';
+import { Breadcrumb, Tabs, Tag, Badge, Slider, InputNumber, Select, Table, Space, Progress, Switch, Dropdown, message, Tooltip as AntTooltip, Modal } from 'antd';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
+    LeftOutlined,
+    ReloadOutlined,
     SettingOutlined,
     RocketOutlined,
     PlayCircleOutlined,
     PauseCircleOutlined,
-    DeleteOutlined,
     PlusOutlined,
     ApiOutlined,
     BranchesOutlined,
@@ -16,7 +17,10 @@ import {
     LockOutlined,
     UnlockOutlined,
     CopyOutlined,
-    ReloadOutlined,
+    DeleteOutlined,
+    UnorderedListOutlined,
+    DownOutlined,
+    UpOutlined,
 } from '@ant-design/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import PageContainer from '../components/base/PageContainer';
@@ -615,13 +619,37 @@ const LogsPanel: React.FC<{ service: InferenceService }> = ({ service }) => {
 
     // Mock日志
     const mockLogs = [
-        '[2023-10-28 14:30:00] INFO - Server started on port 8080',
-        '[2023-10-28 14:30:01] INFO - Model loaded successfully',
-        '[2023-10-28 14:30:05] INFO - Received inference request',
-        '[2023-10-28 14:30:06] INFO - Request processed in 124ms',
-        '[2023-10-28 14:31:00] WARN - High memory usage: 85%',
-        '[2023-10-28 14:32:00] INFO - Received inference request',
-        '[2023-10-28 14:32:01] INFO - Request processed in 98ms',
+        '[2023-10-28 14:29:45] INFO - 🚀 Starting Inference Service v2.4.0',
+        '[2023-10-28 14:29:45] INFO - Environment: NVIDIA_VISIBLE_DEVICES=0',
+        '[2023-10-28 14:29:46] INFO - Checking CUDA compatibility...',
+        '[2023-10-28 14:29:46] INFO - ✅ CUDA 11.8 detected. GPU: NVIDIA A100-SXM4-40GB',
+        '[2023-10-28 14:29:47] INFO - Initializing Python 3.9 runtime environment',
+        '[2023-10-28 14:29:48] INFO - Loading configuration from /etc/inference/config.yaml',
+        '[2023-10-28 14:29:48] INFO - Model config: { "model_id": "llama-2-7b-chat", "precision": "fp16", "max_tokens": 4096 }',
+        '[2023-10-28 14:29:50] INFO - 📦 Downloading model weights refs/main/pytorch_model.bin...',
+        '[2023-10-28 14:29:52] INFO - Download progress: 15% (2.1GB/13.5GB)',
+        '[2023-10-28 14:29:55] INFO - Download progress: 45% (6.3GB/13.5GB)',
+        '[2023-10-28 14:29:58] INFO - Download progress: 85% (11.5GB/13.5GB)',
+        '[2023-10-28 14:30:00] INFO - ✅ Model weights loaded successfully (Time: 12.4s)',
+        '[2023-10-28 14:30:01] INFO - Initializing TensorRT engine...',
+        '[2023-10-28 14:30:03] INFO - Engine build complete. Memory usage: 14.2GB / 40GB',
+        '[2023-10-28 14:30:03] INFO - Starting API Server on 0.0.0.0:8080',
+        '[2023-10-28 14:30:04] INFO - Registering health check endpoints... OK',
+        '[2023-10-28 14:30:04] INFO - Registering metrics endpoints... OK',
+        '[2023-10-28 14:30:05] INFO - ✨ Service is READY. Listening for requests.',
+        '[2023-10-28 14:30:15] INFO - [GET] /health/live 200 OK - 2ms',
+        '[2023-10-28 14:30:25] INFO - [GET] /health/ready 200 OK - 1ms',
+        '[2023-10-28 14:31:05] INFO - [POST] /v1/chat/completions - RequestID: req_a1b2c3d4',
+        '[2023-10-28 14:31:06] INFO - Tokenizing input (128 tokens)...',
+        '[2023-10-28 14:31:06] INFO - Exploring KV-cache optimization...',
+        '[2023-10-28 14:31:07] INFO - Generation complete: 450 tokens generated in 1.2s (375 tokens/s)',
+        '[2023-10-28 14:31:07] INFO - Request req_a1b2c3d4 processed in 1240ms',
+        '[2023-10-28 14:32:10] INFO - [POST] /v1/chat/completions - RequestID: req_e5f6g7h8',
+        '[2023-10-28 14:32:10] WARN - ⚠️ High active memory usage detected (85%), triggering garbage collection...',
+        '[2023-10-28 14:32:11] INFO - Garbage collection reclaimed 2.1GB',
+        '[2023-10-28 14:32:12] INFO - Generation complete: 120 tokens generated in 0.4s',
+        '[2023-10-28 14:32:12] INFO - Request req_e5f6g7h8 processed in 450ms',
+        '[2023-10-28 14:33:00] INFO - Autoscaler: Scaling check - load normal',
     ];
 
     return (
@@ -1228,11 +1256,42 @@ const ApiConfigPanel: React.FC<{
     setApiSuffix: (suffix: string) => void;
     modelParameter: string;
     setModelParameter: (name: string) => void;
-}> = ({ service, inferenceType, setInferenceType, apiSuffix, setApiSuffix, modelParameter, setModelParameter }) => {
+    onViewExample: () => void;
+    onManageApiKey: () => void;
+    internalModel: string;
+    setInternalModel: (name: string) => void;
+}> = ({ service, inferenceType, setInferenceType, apiSuffix, setApiSuffix, modelParameter, setModelParameter, onViewExample, onManageApiKey, internalModel, setInternalModel }) => {
     const [containerPort, setContainerPort] = useState(8080);
     const [serviceProtocol, setServiceProtocol] = useState('HTTP');
     // 独立的编辑模式状态
     const [editingApi, setEditingApi] = useState(false);
+    const [isModelModalOpen, setIsModelModalOpen] = useState(false);
+
+    const supportedModels = [
+        { id: 'gpt-4o', object: 'model', created: 1686935002, owned_by: 'openai' },
+        { id: 'gpt-3.5-turbo', object: 'model', created: 1677610602, owned_by: 'openai' },
+        { id: 'llama-2-70b-chat', object: 'model', created: 1690000000, owned_by: 'meta' },
+        { id: 'qwen-7b-chat', object: 'model', created: 1698000000, owned_by: 'alibaba' },
+    ];
+
+    const modelColumns = [
+        {
+            title: 'ID',
+            dataIndex: 'id',
+            key: 'id',
+            render: (text: string) => <span className="font-mono text-tech-blue">{text}</span>,
+        },
+        {
+            title: 'Object',
+            dataIndex: 'object',
+            key: 'object',
+        },
+        {
+            title: 'Owned By',
+            dataIndex: 'owned_by',
+            key: 'owned_by',
+        },
+    ];
     const [editingPort, setEditingPort] = useState(false);
     const [editingGateway, setEditingGateway] = useState(false);
     const [editingResultConfig, setEditingResultConfig] = useState(false);
@@ -1321,7 +1380,35 @@ const ApiConfigPanel: React.FC<{
                                         disabled={!editingApi}
                                         className={`flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-tech-blue h-[32px] transition-colors ${!editingApi ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'bg-white'}`}
                                     />
-                                    <span className="text-xs text-gray-400 shrink-0">用于SDK的model参数</span>
+                                    <a onClick={(e) => { e.preventDefault(); onViewExample(); }} className="text-tech-blue text-sm hover:underline cursor-pointer shrink-0">
+                                        → 前往 查看调用示例
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="w-32 text-right text-gray-600 font-medium shrink-0 pt-1.5">实际模型ID</div>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2 max-w-md">
+                                    <input
+                                        type="text"
+                                        value={internalModel}
+                                        onChange={(e) => setInternalModel(e.target.value)}
+                                        disabled={!editingApi}
+                                        placeholder="e.g. gpt-4o"
+                                        className={`flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-tech-blue h-[32px] transition-colors ${!editingApi ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'bg-white'}`}
+                                    />
+                                    <AntTooltip title="调用openai协议的模型列表接口获取">
+                                        <a key="view-models" onClick={(e) => { e.preventDefault(); setIsModelModalOpen(true); }} className="text-tech-blue text-sm hover:underline cursor-pointer shrink-0 ml-2 flex items-center">
+                                            <UnorderedListOutlined className="mr-1" /> 查看支持的模型
+                                        </a>
+                                    </AntTooltip>
+                                </div>
+                                <div className="mt-1 text-xs text-gray-500 flex items-start gap-1">
+                                    <span className="shrink-0 mt-0.5">💡</span>
+                                    <span>
+                                        支持动态切换：SDK调用时可使用 <code className="bg-gray-100 px-1 rounded text-gray-700">{modelParameter || 'Model参数'}/target-model</code> 格式 (如 <code className="bg-gray-100 px-1 rounded text-gray-700">{modelParameter || 'Llama2-Chat-Prod'}/gpt-5o</code>) 直接指定后端模型。
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -1329,8 +1416,8 @@ const ApiConfigPanel: React.FC<{
                             <div className="w-32 text-right text-gray-600 font-medium shrink-0">绑定 API Key</div>
                             <div className="flex-1 flex items-center gap-2">
                                 <span className="text-sm text-gray-600">已绑定 2 个Key</span>
-                                <a href="#" onClick={(e) => { e.preventDefault(); }} className="text-tech-blue text-sm hover:underline">
-                                    → 前往 API Key Tab 管理
+                                <a href="#" onClick={(e) => { e.preventDefault(); onManageApiKey(); }} className="text-tech-blue text-sm hover:underline">
+                                    → 去绑定 API Key
                                 </a>
                             </div>
                         </div>
@@ -1356,6 +1443,25 @@ const ApiConfigPanel: React.FC<{
                     </AntTooltip>
                 </div>
             </CardPro>
+
+            <Modal
+                title="支持的模型列表"
+                open={isModelModalOpen}
+                onCancel={() => setIsModelModalOpen(false)}
+                footer={null}
+                width={700}
+            >
+                <div className="mb-4 text-gray-500 text-sm">
+                    以下数据模拟自 OpenAI 协议的 <code className="bg-gray-100 px-1 rounded">/v1/models</code> 接口响应。
+                </div>
+                <Table
+                    dataSource={supportedModels}
+                    columns={modelColumns}
+                    pagination={false}
+                    size="small"
+                    rowKey="id"
+                />
+            </Modal>
 
             {/* 端口转发配置 */}
             <CardPro title={
@@ -1514,6 +1620,46 @@ const ApiConfigPanel: React.FC<{
 
 // 根据类型获取 Mock API Key 使用数据
 const getMockApiKeyUsageData = (type: string): ApiKeyUsageData[] => {
+    // 增加更多Mock数据以测试折叠功能
+    const moreMockData = [
+        {
+            id: 'key-3',
+            name: 'test-api-key-003',
+            description: '自动化测试专用Key',
+            status: 'active' as const,
+            createdAt: '2023-10-20',
+            lastUsed: '2023-10-28 10:00:00',
+            totalCalls: 5432,
+        },
+        {
+            id: 'key-4',
+            name: 'staging-api-key-004',
+            description: '预发环境Key',
+            status: 'active' as const,
+            createdAt: '2023-10-25',
+            lastUsed: '2023-10-28 12:30:00',
+            totalCalls: 1234,
+        },
+        {
+            id: 'key-5',
+            name: 'client-mob-001',
+            description: '移动端App Key',
+            status: 'active' as const,
+            createdAt: '2023-09-15',
+            lastUsed: '2023-10-28 15:00:00',
+            totalCalls: 89012,
+        },
+        {
+            id: 'key-6',
+            name: 'partner-x-001',
+            description: '合作伙伴X集成',
+            status: 'active' as const,
+            createdAt: '2023-08-10',
+            lastUsed: '2023-10-27 09:15:00',
+            totalCalls: 4567,
+        }
+    ];
+
     const baseData = [
         {
             id: 'key-1',
@@ -1532,7 +1678,8 @@ const getMockApiKeyUsageData = (type: string): ApiKeyUsageData[] => {
             createdAt: '2023-10-18',
             lastUsed: '2023-10-28 14:15:00',
             totalCalls: 24567,
-        }
+        },
+        ...moreMockData
     ];
 
     if (type === 'image-gen') {
@@ -1685,8 +1832,13 @@ const getMockApiKeyUsageData = (type: string): ApiKeyUsageData[] => {
 const ApiKeyManagementPanel: React.FC<{ service: InferenceService; inferenceType: string }> = ({ service: _service, inferenceType }) => {
     const mockData = getMockApiKeyUsageData(inferenceType);
     const [selectedKey, setSelectedKey] = useState<string>(mockData[0]?.id || '');
+    const [isExpanded, setIsExpanded] = useState(false);
     const selectedKeyData = mockData.find(k => k.id === selectedKey);
 
+    // 默认显示数量
+    const DEFAULT_SHOW_COUNT = 4;
+    const visibleData = isExpanded ? mockData : mockData.slice(0, DEFAULT_SHOW_COUNT);
+    const hasMore = mockData.length > DEFAULT_SHOW_COUNT;
 
 
     // 动态生成列
@@ -1741,7 +1893,7 @@ const ApiKeyManagementPanel: React.FC<{ service: InferenceService; inferenceType
 
                 {/* Key列表 */}
                 <div className="grid grid-cols-2 gap-4 mb-6">
-                    {mockData.map(key => (
+                    {visibleData.map(key => (
                         <div
                             key={key.id}
                             onClick={() => setSelectedKey(key.id)}
@@ -1776,7 +1928,7 @@ const ApiKeyManagementPanel: React.FC<{ service: InferenceService; inferenceType
                             </div>
                         </div>
                     ))}
-                    {/* 添加绑定按钮 */}
+                    {/* 添加绑定按钮 - 总是显示在列表最后 */}
                     <div
                         className="p-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 hover:border-tech-blue hover:bg-blue-50 cursor-pointer transition-all flex items-center justify-center"
                         onClick={() => message.info('请前往API Key管理页面添加绑定')}
@@ -1787,83 +1939,100 @@ const ApiKeyManagementPanel: React.FC<{ service: InferenceService; inferenceType
                         </div>
                     </div>
                 </div>
+
+                {/* 展开/收起按钮 */}
+                {hasMore && (
+                    <div className="flex justify-center -mt-2 mb-4">
+                        <ButtonPro
+                            type="text"
+                            size="small"
+                            onClick={() => setIsExpanded(!isExpanded)}
+                            className="text-gray-500 hover:text-tech-blue"
+                            icon={isExpanded ? <UpOutlined /> : <DownOutlined />}
+                        >
+                            {isExpanded ? '收起列表' : `查看更多 (${mockData.length})`}
+                        </ButtonPro>
+                    </div>
+                )}
             </CardPro>
 
             {/* 选中Key的详细使用统计 */}
-            {selectedKeyData && (
-                <CardPro title={<><DashboardOutlined className="mr-2 text-tech-green" />{selectedKeyData.name} - 使用统计</>}>
-                    {/* 指标卡片 - 动态 */}
-                    <div className="grid grid-cols-4 gap-4 mb-6">
-                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.main.color}-50 to-${selectedKeyData.metrics.main.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.main.color}-200`}>
-                            <div className={`text-xs text-${selectedKeyData.metrics.main.color}-600 mb-1`}>{selectedKeyData.metrics.main.label}</div>
-                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.main.color}-700 font-mono`}>
-                                {selectedKeyData.metrics.main.value}
+            {
+                selectedKeyData && (
+                    <CardPro title={<><DashboardOutlined className="mr-2 text-tech-green" />{selectedKeyData.name} - 使用统计</>}>
+                        {/* 指标卡片 - 动态 */}
+                        <div className="grid grid-cols-4 gap-4 mb-6">
+                            <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.main.color}-50 to-${selectedKeyData.metrics.main.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.main.color}-200`}>
+                                <div className={`text-xs text-${selectedKeyData.metrics.main.color}-600 mb-1`}>{selectedKeyData.metrics.main.label}</div>
+                                <div className={`text-2xl font-bold text-${selectedKeyData.metrics.main.color}-700 font-mono`}>
+                                    {selectedKeyData.metrics.main.value}
+                                </div>
+                                <div className={`text-xs text-${selectedKeyData.metrics.main.color}-500 mt-1`}>{selectedKeyData.metrics.main.unit}</div>
                             </div>
-                            <div className={`text-xs text-${selectedKeyData.metrics.main.color}-500 mt-1`}>{selectedKeyData.metrics.main.unit}</div>
-                        </div>
-                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub1.color}-50 to-${selectedKeyData.metrics.sub1.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub1.color}-200`}>
-                            <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-600 mb-1`}>{selectedKeyData.metrics.sub1.label}</div>
-                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub1.color}-700 font-mono`}>
-                                {selectedKeyData.metrics.sub1.value}
+                            <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub1.color}-50 to-${selectedKeyData.metrics.sub1.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub1.color}-200`}>
+                                <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-600 mb-1`}>{selectedKeyData.metrics.sub1.label}</div>
+                                <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub1.color}-700 font-mono`}>
+                                    {selectedKeyData.metrics.sub1.value}
+                                </div>
+                                <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-500 mt-1`}>{selectedKeyData.metrics.sub1.unit}</div>
                             </div>
-                            <div className={`text-xs text-${selectedKeyData.metrics.sub1.color}-500 mt-1`}>{selectedKeyData.metrics.sub1.unit}</div>
-                        </div>
-                        <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub2.color}-50 to-${selectedKeyData.metrics.sub2.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub2.color}-200`}>
-                            <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-600 mb-1`}>{selectedKeyData.metrics.sub2.label}</div>
-                            <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub2.color}-700 font-mono`}>
-                                {selectedKeyData.metrics.sub2.value}
+                            <div className={`bg-gradient-to-br from-${selectedKeyData.metrics.sub2.color}-50 to-${selectedKeyData.metrics.sub2.color}-100 rounded-xl p-4 border border-${selectedKeyData.metrics.sub2.color}-200`}>
+                                <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-600 mb-1`}>{selectedKeyData.metrics.sub2.label}</div>
+                                <div className={`text-2xl font-bold text-${selectedKeyData.metrics.sub2.color}-700 font-mono`}>
+                                    {selectedKeyData.metrics.sub2.value}
+                                </div>
+                                <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-500 mt-1`}>{selectedKeyData.metrics.sub2.unit}</div>
                             </div>
-                            <div className={`text-xs text-${selectedKeyData.metrics.sub2.color}-500 mt-1`}>{selectedKeyData.metrics.sub2.unit}</div>
-                        </div>
-                        <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 border border-orange-200">
-                            <div className="text-xs text-orange-600 mb-1">预估费用</div>
-                            <div className="text-2xl font-bold text-orange-700 font-mono">
-                                {selectedKeyData.metrics.cost.value}
+                            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 border border-orange-200">
+                                <div className="text-xs text-orange-600 mb-1">预估费用</div>
+                                <div className="text-2xl font-bold text-orange-700 font-mono">
+                                    {selectedKeyData.metrics.cost.value}
+                                </div>
+                                <div className="text-xs text-orange-500 mt-1">按量计费</div>
                             </div>
-                            <div className="text-xs text-orange-500 mt-1">按量计费</div>
                         </div>
-                    </div>
 
-                    {/* 详细信息表格 - 动态列 */}
-                    <div className="bg-gray-50 rounded-lg p-4 mb-6">
-                        <div className="text-sm font-medium text-gray-700 mb-3">Usage 详情（最近调用）</div>
-                        <Table
-                            size="small"
-                            pagination={{ pageSize: 5 }}
-                            dataSource={selectedKeyData.recentCalls}
-                            columns={getColumns() as any}
-                            rowKey="requestId"
-                        />
-                    </div>
-
-                    {/* 每日用量趋势 - 动态图表 */}
-                    <div>
-                        <div className="text-sm font-medium text-gray-700 mb-3">每日用量趋势</div>
-                        <div className="h-48">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={selectedKeyData.dailyUsage}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                                    <YAxis tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Legend />
-                                    {inferenceType === 'llm' || inferenceType === 'embedding' ? (
-                                        <>
-                                            <Area type="monotone" dataKey="prompt" name="Prompt" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
-                                            <Area type="monotone" dataKey="completion" name="Completion" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.6} />
-                                        </>
-                                    ) : inferenceType === 'image-gen' || inferenceType === 'vision' ? (
-                                        <Area type="monotone" dataKey="images" name="Images" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
-                                    ) : (
-                                        <Area type="monotone" dataKey="seconds" name="Seconds" stroke="#ffc658" fill="#ffc658" fillOpacity={0.6} />
-                                    )}
-                                </AreaChart>
-                            </ResponsiveContainer>
+                        {/* 详细信息表格 - 动态列 */}
+                        <div className="bg-gray-50 rounded-lg p-4 mb-6">
+                            <div className="text-sm font-medium text-gray-700 mb-3">Usage 详情（最近调用）</div>
+                            <Table
+                                size="small"
+                                pagination={{ pageSize: 5 }}
+                                dataSource={selectedKeyData.recentCalls}
+                                columns={getColumns() as any}
+                                rowKey="requestId"
+                            />
                         </div>
-                    </div>
-                </CardPro>
-            )}
-        </div>
+
+                        {/* 每日用量趋势 - 动态图表 */}
+                        <div>
+                            <div className="text-sm font-medium text-gray-700 mb-3">每日用量趋势</div>
+                            <div className="h-48">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart data={selectedKeyData.dailyUsage}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                        <YAxis tick={{ fontSize: 11 }} />
+                                        <Tooltip />
+                                        <Legend />
+                                        {inferenceType === 'llm' || inferenceType === 'embedding' ? (
+                                            <>
+                                                <Area type="monotone" dataKey="prompt" name="Prompt" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
+                                                <Area type="monotone" dataKey="completion" name="Completion" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.6} />
+                                            </>
+                                        ) : inferenceType === 'image-gen' || inferenceType === 'vision' ? (
+                                            <Area type="monotone" dataKey="images" name="Images" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
+                                        ) : (
+                                            <Area type="monotone" dataKey="seconds" name="Seconds" stroke="#ffc658" fill="#ffc658" fillOpacity={0.6} />
+                                        )}
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    </CardPro>
+                )
+            }
+        </div >
     );
 };
 
@@ -1876,6 +2045,7 @@ const InferenceDetailPage: React.FC = () => {
     const [inferenceType, setInferenceType] = useState<string>('llm');
     const [apiSuffix, setApiSuffix] = useState<string>('/v1/chat/completions');
     const [modelParameter, setModelParameter] = useState<string>('');
+    const [internalModel, setInternalModel] = useState<string>('gpt-4o');
 
     const service = getInferenceService(id || '');
 
@@ -1920,6 +2090,10 @@ const InferenceDetailPage: React.FC = () => {
                 setApiSuffix={setApiSuffix}
                 modelParameter={modelParameter}
                 setModelParameter={setModelParameter}
+                onViewExample={() => setActiveTab('example')}
+                onManageApiKey={() => setActiveTab('apikeys')}
+                internalModel={internalModel}
+                setInternalModel={setInternalModel}
             />,
         },
         {
