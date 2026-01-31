@@ -164,40 +164,40 @@ const GenericHistorySidebar: React.FC<{
                         {items.map((item, index) => {
                             const count = Array.isArray(item.output) ? item.output.length : 1;
                             return (
-                            <div
-                                key={item.id}
-                                className={`p-3 rounded-lg cursor-pointer group transition-all ${selectedId === item.id
-                                    ? 'bg-blue-100 border border-blue-300'
-                                    : 'bg-white border border-transparent hover:border-gray-200 hover:shadow-sm'
-                                    }`}
-                                onClick={() => onSelect(item)}
-                            >
-                                <div className="flex justify-between items-start">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="font-medium text-gray-800 truncate text-sm">
-                                            会话 {items.length - index}
+                                <div
+                                    key={item.id}
+                                    className={`p-3 rounded-lg cursor-pointer group transition-all ${selectedId === item.id
+                                        ? 'bg-blue-100 border border-blue-300'
+                                        : 'bg-white border border-transparent hover:border-gray-200 hover:shadow-sm'
+                                        }`}
+                                    onClick={() => onSelect(item)}
+                                >
+                                    <div className="flex justify-between items-start">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="font-medium text-gray-800 truncate text-sm">
+                                                会话 {items.length - index}
+                                            </div>
+                                            <div className="text-xs text-gray-400 mt-1">
+                                                {count} 条消息
+                                            </div>
                                         </div>
-                                        <div className="text-xs text-gray-400 mt-1">
-                                            {count} 条消息
-                                        </div>
+                                        <Tooltip title="删除">
+                                            <ButtonPro
+                                                type="text"
+                                                size="small"
+                                                icon={<DeleteOutlined />}
+                                                className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onDelete(item.id);
+                                                }}
+                                            />
+                                        </Tooltip>
                                     </div>
-                                    <Tooltip title="删除">
-                                        <ButtonPro
-                                            type="text"
-                                            size="small"
-                                            icon={<DeleteOutlined />}
-                                            className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onDelete(item.id);
-                                            }}
-                                        />
-                                    </Tooltip>
+                                    <div className="text-xs text-gray-400 mt-1">
+                                        {item.timestamp}
+                                    </div>
                                 </div>
-                                <div className="text-xs text-gray-400 mt-1">
-                                    {item.timestamp}
-                                </div>
-                            </div>
                             );
                         })}
                     </div>
@@ -537,38 +537,38 @@ const ImageClassificationPlayground: React.FC<{
                                         <div className="text-lg">暂无图片</div>
                                         <div className="text-sm mt-2">请上传需要分类的图片</div>
                                     </div>
-                            )}
-                        </div>
+                                )}
+                            </div>
 
-                        {/* 下方：结果列表 */}
+                            {/* 下方：结果列表 */}
                             <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col min-h-[260px] shadow-sm">
-                            <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
-                                <CodeOutlined className="text-tech-blue" />
-                                JSON 结果
-                            </h3>
+                                <h3 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                                    <CodeOutlined className="text-tech-blue" />
+                                    JSON 结果
+                                </h3>
 
-                            <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
-                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
-                                    <MonacoEditor
-                                        height="260px"
-                                        language="json"
-                                        theme="vs-dark"
-                                        value={classifications.length > 0 ? JSON.stringify(classifications, null, 2) : ''}
-                                        options={{
-                                            readOnly: true,
-                                            minimap: { enabled: false },
-                                            fontSize: 13,
-                                            scrollBeyondLastLine: false,
-                                            wordWrap: 'on',
-                                            automaticLayout: true,
-                                        }}
-                                    />
-                                </Suspense>
+                                <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
+                                    <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                        <MonacoEditor
+                                            height="260px"
+                                            language="json"
+                                            theme="vs-dark"
+                                            value={classifications.length > 0 ? JSON.stringify(classifications, null, 2) : ''}
+                                            options={{
+                                                readOnly: true,
+                                                minimap: { enabled: false },
+                                                fontSize: 13,
+                                                scrollBeyondLastLine: false,
+                                                wordWrap: 'on',
+                                                automaticLayout: true,
+                                            }}
+                                        />
+                                    </Suspense>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
             </div>
         </div>
     );
@@ -1080,8 +1080,8 @@ const CustomInferencePlayground: React.FC<{
                     }
                 />
 
-                <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 custom-scrollbar">
-                    <div className="flex flex-col gap-4 max-w-4xl w-full mx-auto">
+                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                    <div className="flex flex-col gap-4 max-w-4xl w-full mx-auto h-full">
                         {/* 上方：Request */}
                         <div className="flex flex-col gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                             <div className="flex items-center justify-between shrink-0">
@@ -1102,12 +1102,12 @@ const CustomInferencePlayground: React.FC<{
                                 />
                             </div>
 
-                        <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
-                            <Suspense fallback={<div className="h-full w-full bg-black" />}>
-                                <MonacoEditor
-                                    height="260px"
-                                    language={getLanguage(contentType)}
-                                    theme="vs-dark"
+                            <div className="border border-gray-300 rounded-lg overflow-hidden bg-black">
+                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                    <MonacoEditor
+                                        height="260px"
+                                        language={getLanguage(contentType)}
+                                        theme="vs-dark"
                                         value={inputContent}
                                         onChange={(value?: string) => setInputContent(value ?? '')}
                                         options={{
@@ -1146,17 +1146,17 @@ const CustomInferencePlayground: React.FC<{
                                 </div>
                             </div>
 
-                        <div className="border border-gray-300 rounded-lg overflow-hidden relative bg-black">
+                            <div className="border border-gray-300 rounded-lg overflow-hidden relative bg-black">
                                 {isLoading ? (
                                     <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-10 backdrop-blur-sm">
                                         <Spin size="large" tip="Processing..." />
                                     </div>
                                 ) : null}
 
-                            <Suspense fallback={<div className="h-full w-full bg-black" />}>
-                                <MonacoEditor
-                                    height="260px"
-                                    language={contentType === 'application/xml' ? 'xml' : 'json'}
+                                <Suspense fallback={<div className="h-full w-full bg-black" />}>
+                                    <MonacoEditor
+                                        height="260px"
+                                        language={contentType === 'application/xml' ? 'xml' : 'json'}
                                         theme="vs-dark"
                                         value={responseContent}
                                         options={{
@@ -1378,18 +1378,16 @@ def hello_world():
         );
     }
 
-    const containerStyle = { height: isFullscreen ? '100%' : 'calc(100vh - 260px)' };
-
     const items = [
         {
             key: 'playground',
             label: '在线推理',
-            children: <div style={containerStyle} className="h-full flex flex-col overflow-hidden">{renderContent()}</div>,
+            children: <div className="h-full flex flex-col overflow-hidden">{renderContent()}</div>,
         },
         {
             key: 'data',
             label: '推理数据',
-            children: <div style={containerStyle} className="p-4 h-full overflow-y-auto custom-scrollbar"><InferenceResultsPanel serviceId={id} /></div>,
+            children: <div className="p-4 h-full overflow-y-auto custom-scrollbar"><InferenceResultsPanel serviceId={id} /></div>,
         },
     ];
 
