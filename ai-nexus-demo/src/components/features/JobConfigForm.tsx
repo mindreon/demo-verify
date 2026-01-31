@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Form, Select, Radio, InputNumber, Row, Col, Typography, Tag, Input, Space, Modal, Table, Button } from 'antd';
 import type { FormInstance } from 'antd';
 import { CloudServerOutlined, ThunderboltOutlined, BlockOutlined, AppstoreAddOutlined, MinusCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
@@ -14,6 +14,8 @@ import { mockImages, getSupportedArchitectures } from '../../data/mockImages';
 
 const { Option } = Select;
 const { Text } = Typography;
+
+const MonacoEditor = React.lazy(() => import('react-monaco-editor'));
 
 interface ParameterItem {
     key: string;
@@ -790,8 +792,34 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
 
                         {/* Startup Command - Restored */}
                         <div className="pt-4 border-t border-gray-100">
-                            <Form.Item label="Startup Command (启动命令)" name="command" className="mb-0" tooltip="由上方参数自动生成" rules={[{ required: true, message: '请输入启动命令' }]}>
-                                <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} className="font-mono bg-gray-50 text-gray-600 rounded-lg" placeholder="python train.py ..." />
+                            <div className="text-sm font-medium text-gray-700 mb-2">Startup Command (启动命令)</div>
+                            <div className="border border-gray-200 rounded-lg overflow-hidden">
+                                <Suspense fallback={<div className="h-24 bg-gray-900" />}>
+                                    <MonacoEditor
+                                        height="100px"
+                                        language="shell"
+                                        theme="vs-dark"
+                                        value={Form.useWatch('command', form) || ''}
+                                        onChange={(value) => form.setFieldValue('command', value)}
+                                        options={{
+                                            minimap: { enabled: false },
+                                            fontSize: 13,
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            automaticLayout: true,
+                                            lineNumbers: 'off',
+                                            folding: false,
+                                            renderLineHighlight: 'none',
+                                            overviewRulerBorder: false,
+                                            hideCursorInOverviewRuler: true,
+                                            scrollbar: { vertical: 'hidden', horizontal: 'auto' },
+                                            padding: { top: 12, bottom: 12 },
+                                        }}
+                                    />
+                                </Suspense>
+                            </div>
+                            <Form.Item name="command" noStyle rules={[{ required: true, message: '请输入启动命令' }]}>
+                                <Input type="hidden" />
                             </Form.Item>
                         </div>
                     </CardPro>

@@ -352,8 +352,8 @@ const InferenceVersionDetailPage: React.FC = () => {
                             {/* 启动命令 */}
                             <div>
                                 <div className="text-sm font-medium text-gray-700 mb-3 border-l-4 border-tech-purple pl-3">启动命令</div>
-                                <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto">
-                                    python -m vllm.entrypoints.openai.api_server --model /models/{version.config.image.split(':')[0]} --port 8080
+                                <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm text-gray-200 overflow-x-auto max-h-24 overflow-y-auto custom-scrollbar">
+                                    <code>python -m vllm.entrypoints.openai.api_server --model /models/{version.config.image.split(':')[0]} --port 8080</code>
                                 </div>
                             </div>
                         </div>
