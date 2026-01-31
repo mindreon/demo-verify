@@ -74,6 +74,7 @@ const App: React.FC = () => {
             <Route path="datasets/*" element={<DatasetPage />} />
             <Route path="images/*" element={<ImageRegistryPage />} />
             <Route path="configs" element={<CommonConfigPage />} />
+            <Route path="configs/new" element={<EditConfigPage />} />
             <Route path="configs/:id/edit" element={<EditConfigPage />} />
             <Route path="resources" element={<ComputingResourcePage />} />
             <Route path="proxy" element={<AIProxyPage />} />

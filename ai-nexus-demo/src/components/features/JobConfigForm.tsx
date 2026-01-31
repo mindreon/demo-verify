@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { Form, Select, Radio, InputNumber, Row, Col, Typography, Tag, Input, Space, Modal, Table, Button } from 'antd';
 import type { FormInstance } from 'antd';
 import { CloudServerOutlined, ThunderboltOutlined, BlockOutlined, AppstoreAddOutlined, MinusCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
@@ -118,9 +118,21 @@ const ModelSelector: React.FC<{ value?: string; onChange?: (value: string | unde
     );
 };
 
-const DatasetSelector: React.FC<{ value?: string[]; onChange?: (value: string[]) => void }> = ({ value = [], onChange }) => {
+const DatasetSelector: React.FC<{ value?: string[] | string; onChange?: (value: string[]) => void }> = ({ value = [], onChange }) => {
+    // Ensure value is always an array (handle legacy string data)
+    const safeValue = useMemo(() => {
+        if (Array.isArray(value)) return value;
+        if (typeof value === 'string' && value) return [value];
+        return [];
+    }, [value]);
+
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [tempValue, setTempValue] = useState<string[]>(value);
+    const [tempValue, setTempValue] = useState<string[]>(safeValue);
+
+    // Sync tempValue when value changes
+    useEffect(() => {
+        setTempValue(safeValue);
+    }, [safeValue]);
 
     // Mock Datasets
     const datasets = [
@@ -128,10 +140,11 @@ const DatasetSelector: React.FC<{ value?: string[]; onChange?: (value: string[])
         { label: 'ImageNet-1k (Classification)', value: 'imagenet', size: '150GB' },
         { label: 'WikiText (NLP Corpus)', value: 'wiki-text', size: '500MB' },
         { label: 'Cityscapes (Segmentation)', value: 'cityscapes', size: '12GB' },
+        { label: 'Custom SFT Data', value: 'custom-sft-data', size: 'Unknown' }, // Added to match mock data
     ];
 
     const handleOpen = () => {
-        setTempValue(value);
+        setTempValue(safeValue);
         setIsModalOpen(true);
     };
 
@@ -151,14 +164,14 @@ const DatasetSelector: React.FC<{ value?: string[]; onChange?: (value: string[])
     return (
         <div>
             <div className="flex flex-wrap gap-2 mb-2">
-                {value.map(val => {
+                {safeValue.map(val => {
                     const info = datasets.find(d => d.value === val);
                     return (
                         <div key={val} className="inline-flex items-center bg-gray-100 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-md">
                             <span className="mr-2 text-sm">{info?.label || val}</span>
                             <MinusCircleOutlined
                                 className="cursor-pointer text-gray-400 hover:text-red-500"
-                                onClick={() => onChange?.(value.filter(v => v !== val))}
+                                onClick={() => onChange?.(safeValue.filter(v => v !== val))}
                             />
                         </div>
                     );

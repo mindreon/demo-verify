@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Space, Tag, Modal, Form, Input, Select, Popconfirm, message } from 'antd';
+import { Space, Tag, Select, Popconfirm, message } from 'antd';
 import { PlusOutlined, ReloadOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/base/PageContainer';
@@ -9,20 +9,16 @@ import ButtonPro from '../components/base/ButtonPro';
 import {
     getCommonConfigs,
     deleteCommonConfig,
-    saveCommonConfig,
     categoryLabels,
     categoryColors,
 } from '../data/commonConfigs';
 import type { CommonConfig, ConfigCategory } from '../data/commonConfigs';
 
-const { TextArea } = Input;
-
 const CommonConfigPage: React.FC = () => {
     const navigate = useNavigate();
     const [configs, setConfigs] = useState<CommonConfig[]>(getCommonConfigs());
     const [filterCategory, setFilterCategory] = useState<ConfigCategory | 'all'>('all');
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [form] = Form.useForm();
+
 
     const filteredConfigs = useMemo(() => {
         if (filterCategory === 'all') return configs;
@@ -35,23 +31,7 @@ const CommonConfigPage: React.FC = () => {
         message.success('配置已删除');
     };
 
-    const handleCreate = () => {
-        form.validateFields().then(values => {
-            const newConfig = saveCommonConfig({
-                name: values.name,
-                category: values.category,
-                description: values.description,
-                icon: values.icon,
-                config: {},
-            });
-            setConfigs(getCommonConfigs());
-            setIsCreateModalOpen(false);
-            form.resetFields();
-            message.success('配置已创建');
-            // 创建后跳转到编辑页面
-            navigate(`/configs/${newConfig.id}/edit`);
-        });
-    };
+
 
     const columns = [
         {
@@ -150,7 +130,7 @@ const CommonConfigPage: React.FC = () => {
                         <ButtonPro icon={<ReloadOutlined />} onClick={() => setConfigs(getCommonConfigs())}>
                             刷新
                         </ButtonPro>
-                        <ButtonPro type="primary" icon={<PlusOutlined />} onClick={() => setIsCreateModalOpen(true)} gradient>
+                        <ButtonPro type="primary" icon={<PlusOutlined />} onClick={() => navigate('/configs/new')} gradient>
                             新建配置
                         </ButtonPro>
                     </Space>
@@ -165,44 +145,7 @@ const CommonConfigPage: React.FC = () => {
                 />
             </CardPro>
 
-            {/* Create Modal - 基本信息 */}
-            <Modal
-                title="新建常用配置"
-                open={isCreateModalOpen}
-                onOk={handleCreate}
-                onCancel={() => setIsCreateModalOpen(false)}
-                okText="创建并编辑"
-                cancelText="取消"
-            >
-                <Form form={form} layout="vertical" className="mt-4">
-                    <Form.Item
-                        name="name"
-                        label="配置名称"
-                        rules={[{ required: true, message: '请输入配置名称' }]}
-                    >
-                        <Input placeholder="例如：LLM 微调配置" />
-                    </Form.Item>
-                    <Form.Item
-                        name="category"
-                        label="配置类型"
-                        rules={[{ required: true, message: '请选择配置类型' }]}
-                    >
-                        <Select
-                            placeholder="选择配置类型"
-                            options={Object.entries(categoryLabels).map(([key, label]) => ({
-                                value: key,
-                                label,
-                            }))}
-                        />
-                    </Form.Item>
-                    <Form.Item name="icon" label="图标 (Emoji)">
-                        <Input placeholder="例如：🚀" maxLength={2} style={{ width: 80 }} />
-                    </Form.Item>
-                    <Form.Item name="description" label="描述">
-                        <TextArea rows={3} placeholder="配置描述信息" />
-                    </Form.Item>
-                </Form>
-            </Modal>
+
         </PageContainer>
     );
 };

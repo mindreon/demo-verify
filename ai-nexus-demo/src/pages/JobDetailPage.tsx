@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table } from 'antd';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table, message } from 'antd';
 import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -27,7 +27,6 @@ import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { mockResourcePools } from '../data/mockResources';
-import SaveCommonConfigModal from '../components/features/SaveCommonConfigModal';
 
 
 // Mock data for job detail
@@ -745,6 +744,7 @@ const JobDetailPage: React.FC = () => {
 
 
     const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate();
     const location = useLocation();
 
     // Determine type from path
@@ -762,7 +762,6 @@ const JobDetailPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState('instances');
     const [detailView, setDetailView] = useState('connection');
     const [selectedInstanceName, setSelectedInstanceName] = useState<string>('');
-    const [isSaveCommonModalOpen, setIsSaveCommonModalOpen] = useState(false);
 
     // Mock Data Logic
     // If we're in development mode and the ID is '1' (common mock ID), map it to 'dev-1' for better demo data
@@ -1019,15 +1018,7 @@ const JobDetailPage: React.FC = () => {
                     <CardPro
                         title={<><BlockOutlined className="mr-2 text-tech-blue" />基础配置</>}
                         className="shadow-sm"
-                        extra={
-                            <ButtonPro
-                                size="small"
-                                icon={<FolderOutlined />}
-                                onClick={() => setIsSaveCommonModalOpen(true)}
-                            >
-                                保存到常用配置
-                            </ButtonPro>
-                        }
+
                     >
                         <Descriptions column={2} bordered size="small" labelStyle={{ width: '150px' }}>
                             <Descriptions.Item label="基础模型">{job.config.baseModel || '-'}</Descriptions.Item>
@@ -1250,6 +1241,18 @@ const JobDetailPage: React.FC = () => {
         },
     ];
 
+    const handleSaveToCommon = () => {
+        const initialConfig = {
+            name: `${job.name}-配置副本`,
+            category: type,
+            description: `基于任务 ${job.name} 创建的常用配置`,
+            icon: '📋',
+            config: job.config,
+        };
+        message.success('正在跳转创建页面...');
+        navigate('/configs/new', { state: { initialConfig } });
+    };
+
     return (
         <PageContainer maxWidth="max-w-full">
             <Breadcrumb items={[
@@ -1305,14 +1308,20 @@ const JobDetailPage: React.FC = () => {
                 />
             </CardPro>
 
-            {/* Save Common Config Modal */}
-            <SaveCommonConfigModal
-                open={isSaveCommonModalOpen}
-                onClose={() => setIsSaveCommonModalOpen(false)}
-                config={job.config as any}
-                defaultCategory={type as any}
-            />
-
+            {(activeTab === 'config') && (
+                <div className="mt-8 mb-8 flex justify-center animate-slide-up-fade">
+                    <ButtonPro
+                        size="large"
+                        type="primary"
+                        gradient
+                        icon={<FolderOutlined />}
+                        onClick={handleSaveToCommon}
+                        className="min-w-[200px] shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all"
+                    >
+                        保存到常用配置
+                    </ButtonPro>
+                </div>
+            )}
         </PageContainer>
     );
 };

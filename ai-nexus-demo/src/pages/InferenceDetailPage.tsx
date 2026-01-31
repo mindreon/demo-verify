@@ -14,10 +14,12 @@ import {
     CloudServerOutlined,
     FileTextOutlined,
     DashboardOutlined,
+    LoadingOutlined,
     LockOutlined,
     UnlockOutlined,
     CopyOutlined,
     DeleteOutlined,
+    FolderOutlined,
     UnorderedListOutlined,
     DownOutlined,
     UpOutlined,
@@ -27,7 +29,6 @@ import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService } from '../data/mockInference';
-import SaveCommonConfigModal from '../components/features/SaveCommonConfigModal';
 import type { InferenceService, InferenceVersion, ApiKeyUsageData } from '../types/inferenceTypes';
 
 // 流量配置颜色
@@ -2044,7 +2045,6 @@ const InferenceDetailPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState('versions');
     // 推理类型状态提升到父组件
     const [inferenceType, setInferenceType] = useState<string>('llm');
-    const [isSaveCommonModalOpen, setIsSaveCommonModalOpen] = useState(false);
     const [apiSuffix, setApiSuffix] = useState<string>('/v1/chat/completions');
     const [modelParameter, setModelParameter] = useState<string>('');
     const [internalModel, setInternalModel] = useState<string>('gpt-4o');
@@ -2063,6 +2063,8 @@ const InferenceDetailPage: React.FC = () => {
         setApiSuffix(getDefaultApiSuffix(type));
     };
 
+
+
     if (!service) {
         return (
             <PageContainer>
@@ -2070,6 +2072,8 @@ const InferenceDetailPage: React.FC = () => {
             </PageContainer>
         );
     }
+
+
 
     const handleVersionClick = (versionId: string) => {
         navigate(`/inference/${id}/version/${versionId}`);
@@ -2198,17 +2202,7 @@ const InferenceDetailPage: React.FC = () => {
             <CardPro className="shadow-sm">
                 <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} size="large" />
             </CardPro>
-            {/* Save Common Config Modal */}
-            <SaveCommonConfigModal
-                open={isSaveCommonModalOpen}
-                onClose={() => setIsSaveCommonModalOpen(false)}
-                config={{
-                    // Cast to any to bypass strict type check for mixed data structures
-                    name: service.name,
-                    image: service.versions?.[0]?.image || '',
-                } as any}
-                defaultCategory="inference"
-            />
+
         </PageContainer>
     );
 };
