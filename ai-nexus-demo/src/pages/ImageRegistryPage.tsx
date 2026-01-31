@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
     Tag, Space, Typography, Input, Tabs, List, Descriptions, Breadcrumb, Row, Col,
-    Checkbox, Collapse, Modal, Form, Upload, message, Select, Tooltip
+    Checkbox, Collapse, Modal, Form, Upload, message, Select, Tooltip, Popconfirm
 } from 'antd';
 import {
     CloudUploadOutlined, SearchOutlined, ContainerOutlined, StarOutlined,
     DownloadOutlined, CopyOutlined, CheckCircleOutlined,
-    ClockCircleOutlined, TagOutlined
+    ClockCircleOutlined, TagOutlined, UserOutlined, GlobalOutlined,
+    DeleteOutlined, EditOutlined
 } from '@ant-design/icons';
 import { Link, Routes, Route, useParams, useNavigate } from 'react-router-dom';
 import ButtonPro from '../components/base/ButtonPro';
@@ -14,10 +15,27 @@ import CardPro from '../components/base/CardPro';
 
 const { Paragraph, Text } = Typography;
 
-// Mock Data - 镜像列表（添加架构信息）
-const images = [
+// 镜像类型定义
+interface ImageInfo {
+    key: string;
+    name: string;
+    official: boolean;
+    publisher: string;
+    description: string;
+    pulls: string;
+    stars: number;
+    updated: string;
+    categories: string[];
+    icon: string;
+    architectures: string[];
+    type: string;
+    source: 'platform' | 'personal';
+}
+
+// Mock Data - 平台镜像
+const platformImages: ImageInfo[] = [
     {
-        key: '1',
+        key: 'p1',
         name: 'pytorch',
         official: true,
         publisher: 'PyTorch',
@@ -28,10 +46,11 @@ const images = [
         categories: ['AI/ML', 'Deep Learning'],
         icon: '🔥',
         architectures: ['amd64', 'arm64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '2',
+        key: 'p2',
         name: 'tensorflow',
         official: true,
         publisher: 'Google',
@@ -42,10 +61,11 @@ const images = [
         categories: ['AI/ML', 'Deep Learning'],
         icon: '🧠',
         architectures: ['amd64', 'arm64', 'arm/v7'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '3',
+        key: 'p3',
         name: 'nvidia/cuda',
         official: false,
         publisher: 'NVIDIA',
@@ -56,10 +76,11 @@ const images = [
         categories: ['GPU', 'Computing'],
         icon: '💚',
         architectures: ['amd64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '4',
+        key: 'p4',
         name: 'python',
         official: true,
         publisher: 'Python',
@@ -70,10 +91,11 @@ const images = [
         categories: ['Languages', 'Base'],
         icon: '🐍',
         architectures: ['amd64', 'arm64', 'arm/v7', 's390x', 'ppc64le'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '5',
+        key: 'p5',
         name: 'jupyter/datascience-notebook',
         official: false,
         publisher: 'Jupyter',
@@ -84,10 +106,11 @@ const images = [
         categories: ['AI/ML', 'Data Science'],
         icon: '📓',
         architectures: ['amd64', 'arm64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '6',
+        key: 'p6',
         name: 'huggingface/transformers',
         official: false,
         publisher: 'Hugging Face',
@@ -98,10 +121,11 @@ const images = [
         categories: ['AI/ML', 'NLP'],
         icon: '🤗',
         architectures: ['amd64', 'arm64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '7',
+        key: 'p7',
         name: 'ubuntu',
         official: true,
         publisher: 'Canonical',
@@ -112,10 +136,11 @@ const images = [
         categories: ['Operating Systems', 'Base'],
         icon: '🐧',
         architectures: ['amd64', 'arm64', 'arm/v7', 's390x', 'ppc64le', 'riscv64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '8',
+        key: 'p8',
         name: 'vllm/vllm-openai',
         official: false,
         publisher: 'vLLM',
@@ -126,10 +151,11 @@ const images = [
         categories: ['AI/ML', 'LLM'],
         icon: '⚡',
         architectures: ['amd64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
     {
-        key: '9',
+        key: 'p9',
         name: 'ollama/ollama',
         official: false,
         publisher: 'Ollama',
@@ -140,22 +166,94 @@ const images = [
         categories: ['AI/ML', 'LLM'],
         icon: '🦙',
         architectures: ['amd64', 'arm64'],
-        type: 'IMAGE'
+        type: 'IMAGE',
+        source: 'platform'
     },
 ];
 
+// Mock Data - 个人镜像
+const personalImages: ImageInfo[] = [
+    {
+        key: 'u1',
+        name: 'sanmu/llm-finetune',
+        official: false,
+        publisher: 'SanMu',
+        description: '基于 LoRA 的大模型微调镜像，已预装 transformers、peft、accelerate 等依赖。',
+        pulls: '1.2K',
+        stars: 23,
+        updated: '2 hours ago',
+        categories: ['AI/ML', 'LLM'],
+        icon: '🎯',
+        architectures: ['amd64'],
+        type: 'IMAGE',
+        source: 'personal'
+    },
+    {
+        key: 'u2',
+        name: 'sanmu/pytorch-dev',
+        official: false,
+        publisher: 'SanMu',
+        description: '个人开发用 PyTorch 环境，包含常用工具和 Jupyter Lab。',
+        pulls: '856',
+        stars: 12,
+        updated: '1 day ago',
+        categories: ['AI/ML', 'Deep Learning'],
+        icon: '🛠️',
+        architectures: ['amd64', 'arm64'],
+        type: 'IMAGE',
+        source: 'personal'
+    },
+    {
+        key: 'u3',
+        name: 'sanmu/model-serving',
+        official: false,
+        publisher: 'SanMu',
+        description: '轻量级模型推理服务镜像，支持 ONNX、TensorRT 加速。',
+        pulls: '2.3K',
+        stars: 45,
+        updated: '5 days ago',
+        categories: ['AI/ML', 'Inference'],
+        icon: '🚀',
+        architectures: ['amd64'],
+        type: 'IMAGE',
+        source: 'personal'
+    },
+    {
+        key: 'u4',
+        name: 'sanmu/data-processing',
+        official: false,
+        publisher: 'SanMu',
+        description: '数据预处理镜像，包含 pandas、spark、dask 等大数据工具。',
+        pulls: '678',
+        stars: 8,
+        updated: '1 week ago',
+        categories: ['Data Science', 'Base'],
+        icon: '📊',
+        architectures: ['amd64', 'arm64'],
+        type: 'IMAGE',
+        source: 'personal'
+    },
+];
+
+// 合并所有镜像
+const allImages: ImageInfo[] = [...platformImages, ...personalImages];
+
 // Mock Data - 镜像标签（添加架构信息）
 const imageTags: { [key: string]: { tag: string; size: string; updated: string; digest: string; architectures: string[] }[] } = {
-    '1': [
+    'p1': [
         { tag: 'latest', size: '5.2GB', updated: '3 days ago', digest: 'sha256:abc123...', architectures: ['amd64', 'arm64'] },
         { tag: '2.1.0-cuda11.8', size: '8.1GB', updated: '1 week ago', digest: 'sha256:def456...', architectures: ['amd64'] },
         { tag: '2.0.1-cpu', size: '2.8GB', updated: '2 weeks ago', digest: 'sha256:ghi789...', architectures: ['amd64', 'arm64'] },
         { tag: 'nightly', size: '5.5GB', updated: '1 day ago', digest: 'sha256:jkl012...', architectures: ['amd64'] },
     ],
-    '2': [
+    'p2': [
         { tag: 'latest', size: '4.8GB', updated: '5 hours ago', digest: 'sha256:tf1234...', architectures: ['amd64', 'arm64', 'arm/v7'] },
         { tag: '2.15.0-gpu', size: '7.2GB', updated: '3 days ago', digest: 'sha256:tf5678...', architectures: ['amd64'] },
         { tag: '2.14.0', size: '4.5GB', updated: '1 month ago', digest: 'sha256:tf9012...', architectures: ['amd64', 'arm64'] },
+    ],
+    'u1': [
+        { tag: 'latest', size: '3.8GB', updated: '2 hours ago', digest: 'sha256:usr123...', architectures: ['amd64'] },
+        { tag: 'v1.0.0', size: '3.6GB', updated: '3 days ago', digest: 'sha256:usr456...', architectures: ['amd64'] },
     ],
 };
 
@@ -165,10 +263,11 @@ const filterConfig = {
         { label: 'AI/ML', value: 'AI/ML' },
         { label: 'Deep Learning', value: 'Deep Learning' },
         { label: 'NLP', value: 'NLP' },
+        { label: 'LLM', value: 'LLM' },
         { label: 'Operating Systems', value: 'Operating Systems' },
         { label: 'Languages', value: 'Languages' },
         { label: 'GPU', value: 'GPU' },
-        { label: 'LLM', value: 'LLM' },
+        { label: 'Data Science', value: 'Data Science' },
     ],
     architectures: [
         { label: 'amd64', value: 'amd64' },
@@ -190,16 +289,28 @@ const archColors: { [key: string]: string } = {
 };
 
 // 镜像卡片组件 - Docker Hub 风格
-const ImageCard: React.FC<{ image: typeof images[0]; onClick: () => void }> = ({ image, onClick }) => (
+const ImageCard: React.FC<{
+    image: ImageInfo;
+    onClick: () => void;
+    showActions?: boolean;
+    onDelete?: () => void;
+}> = ({ image, onClick, showActions = false, onDelete }) => (
     <div
         className="bg-white rounded-lg border border-gray-200 p-5 cursor-pointer hover:shadow-md hover:border-blue-300 transition-all duration-200 h-full flex flex-col"
         onClick={onClick}
     >
         {/* 类型标签 */}
-        <div className="text-xs text-gray-400 mb-2 flex items-center gap-2">
-            <span>{image.type}</span>
-            {image.architectures.length > 1 && (
-                <span className="text-blue-500">• {image.architectures.length}+ ARCH</span>
+        <div className="text-xs text-gray-400 mb-2 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+                <span>{image.type}</span>
+                {image.architectures.length > 1 && (
+                    <span className="text-blue-500">• {image.architectures.length}+ ARCH</span>
+                )}
+            </div>
+            {image.source === 'personal' && (
+                <Tag color="purple" bordered={false} className="text-xs px-1.5 py-0 m-0">
+                    <UserOutlined className="mr-1" />我的
+                </Tag>
             )}
         </div>
 
@@ -244,7 +355,7 @@ const ImageCard: React.FC<{ image: typeof images[0]; onClick: () => void }> = ({
             )}
         </div>
 
-        {/* 统计信息 */}
+        {/* 统计信息 + 操作按钮 */}
         <div className="flex items-center gap-4 text-xs text-gray-400 pt-3 border-t border-gray-100">
             <span className="flex items-center gap-1">
                 <DownloadOutlined />
@@ -254,10 +365,27 @@ const ImageCard: React.FC<{ image: typeof images[0]; onClick: () => void }> = ({
                 <StarOutlined />
                 <span>{image.stars.toLocaleString()}</span>
             </span>
-            <span className="flex items-center gap-1 ml-auto">
+            <span className="flex items-center gap-1">
                 <ClockCircleOutlined />
                 <span>{image.updated}</span>
             </span>
+            {showActions && (
+                <div className="ml-auto flex gap-1" onClick={e => e.stopPropagation()}>
+                    <Tooltip title="编辑">
+                        <ButtonPro type="text" size="small" icon={<EditOutlined />} />
+                    </Tooltip>
+                    <Popconfirm
+                        title="确定删除此镜像？"
+                        onConfirm={onDelete}
+                        okText="删除"
+                        cancelText="取消"
+                    >
+                        <Tooltip title="删除">
+                            <ButtonPro type="text" size="small" danger icon={<DeleteOutlined />} />
+                        </Tooltip>
+                    </Popconfirm>
+                </div>
+            )}
         </div>
     </div>
 );
@@ -290,7 +418,7 @@ const UploadImageModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
                     label="镜像名称"
                     rules={[{ required: true, message: '请输入镜像名称' }]}
                 >
-                    <Input placeholder="例如: my-pytorch-image" />
+                    <Input placeholder="例如: my-pytorch-image" addonBefore="sanmu/" />
                 </Form.Item>
 
                 <Form.Item
@@ -386,7 +514,7 @@ const UploadImageModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
     );
 };
 
-// 镜像列表页面 - 全宽布局
+// 镜像列表页面 - 全宽布局 + Tab 分类
 const ImageRegistryList: React.FC = () => {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
@@ -394,9 +522,19 @@ const ImageRegistryList: React.FC = () => {
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
     const [selectedArchitectures, setSelectedArchitectures] = useState<string[]>([]);
     const [showOfficialOnly, setShowOfficialOnly] = useState(false);
+    const [activeTab, setActiveTab] = useState<'all' | 'platform' | 'personal'>('all');
+
+    // 根据 Tab 获取镜像源
+    const getImagesByTab = (): ImageInfo[] => {
+        switch (activeTab) {
+            case 'platform': return platformImages;
+            case 'personal': return personalImages;
+            default: return allImages;
+        }
+    };
 
     // 筛选镜像
-    const filteredImages = images.filter(img => {
+    const filteredImages = getImagesByTab().filter(img => {
         const matchSearch = img.name.toLowerCase().includes(searchText.toLowerCase()) ||
             img.description.toLowerCase().includes(searchText.toLowerCase());
         const matchCategories = selectedCategories.length === 0 ||
@@ -415,11 +553,16 @@ const ImageRegistryList: React.FC = () => {
 
     const hasFilters = selectedCategories.length > 0 || selectedArchitectures.length > 0 || showOfficialOnly;
 
+    const handleDeleteImage = (key: string) => {
+        message.success('镜像删除成功');
+        console.log('Delete image:', key);
+    };
+
     return (
         <div className="h-full overflow-y-auto">
             <div className="p-6">
                 {/* 顶部标题栏 */}
-                <div className="flex justify-between items-center mb-6">
+                <div className="flex justify-between items-center mb-4">
                     <div>
                         <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-tech-blue to-tech-purple m-0">
                             镜像仓库 (Image Registry)
@@ -435,6 +578,45 @@ const ImageRegistryList: React.FC = () => {
                         上传镜像
                     </ButtonPro>
                 </div>
+
+                {/* Tab 切换 */}
+                <Tabs
+                    activeKey={activeTab}
+                    onChange={(key) => setActiveTab(key as typeof activeTab)}
+                    className="mb-4"
+                    items={[
+                        {
+                            key: 'all',
+                            label: (
+                                <span className="flex items-center gap-2">
+                                    <ContainerOutlined />
+                                    全部镜像
+                                    <Tag className="ml-1">{allImages.length}</Tag>
+                                </span>
+                            ),
+                        },
+                        {
+                            key: 'platform',
+                            label: (
+                                <span className="flex items-center gap-2">
+                                    <GlobalOutlined />
+                                    平台镜像
+                                    <Tag className="ml-1">{platformImages.length}</Tag>
+                                </span>
+                            ),
+                        },
+                        {
+                            key: 'personal',
+                            label: (
+                                <span className="flex items-center gap-2">
+                                    <UserOutlined />
+                                    我的镜像
+                                    <Tag color="purple" className="ml-1">{personalImages.length}</Tag>
+                                </span>
+                            ),
+                        },
+                    ]}
+                />
 
                 <div className="flex gap-6">
                     {/* 左侧筛选器 - 固定宽度 */}
@@ -528,7 +710,7 @@ const ImageRegistryList: React.FC = () => {
                                     allowClear
                                 />
                                 <Text type="secondary" className="whitespace-nowrap">
-                                    1 - {filteredImages.length} of {images.length} available results
+                                    1 - {filteredImages.length} of {getImagesByTab().length} available results
                                 </Text>
                             </div>
                             <Select defaultValue="suggested" className="w-32">
@@ -571,6 +753,8 @@ const ImageRegistryList: React.FC = () => {
                                     key={image.key}
                                     image={image}
                                     onClick={() => navigate(`/images/${image.key}`)}
+                                    showActions={activeTab === 'personal' || image.source === 'personal'}
+                                    onDelete={() => handleDeleteImage(image.key)}
                                 />
                             ))}
                         </div>
@@ -578,7 +762,19 @@ const ImageRegistryList: React.FC = () => {
                         {filteredImages.length === 0 && (
                             <div className="text-center py-20 text-gray-400">
                                 <ContainerOutlined className="text-6xl mb-4" />
-                                <p className="text-lg">没有找到匹配的镜像</p>
+                                <p className="text-lg">
+                                    {activeTab === 'personal' ? '您还没有上传任何镜像' : '没有找到匹配的镜像'}
+                                </p>
+                                {activeTab === 'personal' && (
+                                    <ButtonPro
+                                        type="primary"
+                                        icon={<CloudUploadOutlined />}
+                                        onClick={() => setUploadModalOpen(true)}
+                                        className="mt-4"
+                                    >
+                                        上传第一个镜像
+                                    </ButtonPro>
+                                )}
                             </div>
                         )}
                     </div>
@@ -596,8 +792,8 @@ const ImageRegistryList: React.FC = () => {
 // 镜像详情页面
 const ImageRegistryDetail: React.FC = () => {
     const { id } = useParams();
-    const image = images.find(m => m.key === id) || images[0];
-    const tags = imageTags[image.key] || imageTags['1'];
+    const image = allImages.find(m => m.key === id) || allImages[0];
+    const tags = imageTags[image.key] || imageTags['p1'];
 
     const copyCommand = (cmd: string) => {
         navigator.clipboard.writeText(cmd);
@@ -631,6 +827,11 @@ const ImageRegistryDetail: React.FC = () => {
                                         {image.official && (
                                             <Tag color="blue" bordered={false} className="px-2 py-0.5">
                                                 <CheckCircleOutlined className="mr-1" />Official
+                                            </Tag>
+                                        )}
+                                        {image.source === 'personal' && (
+                                            <Tag color="purple" bordered={false} className="px-2 py-0.5">
+                                                <UserOutlined className="mr-1" />我的镜像
                                             </Tag>
                                         )}
                                     </div>
@@ -772,6 +973,13 @@ const ImageRegistryDetail: React.FC = () => {
                     <Col span={8}>
                         <CardPro title="元数据" className="shadow-sm sticky top-4">
                             <Descriptions column={1} size="middle" contentStyle={{ fontWeight: 500 }} labelStyle={{ color: '#888' }}>
+                                <Descriptions.Item label="来源">
+                                    {image.source === 'personal' ? (
+                                        <Tag color="purple"><UserOutlined className="mr-1" />我的镜像</Tag>
+                                    ) : (
+                                        <Tag color="blue"><GlobalOutlined className="mr-1" />平台镜像</Tag>
+                                    )}
+                                </Descriptions.Item>
                                 <Descriptions.Item label="拉取次数">
                                     <Space>
                                         <DownloadOutlined className="text-tech-blue" />
@@ -815,6 +1023,19 @@ const ImageRegistryDetail: React.FC = () => {
                                     />
                                 </div>
                             </div>
+
+                            {image.source === 'personal' && (
+                                <div className="mt-4 pt-4 border-t border-gray-100 flex gap-2">
+                                    <ButtonPro icon={<EditOutlined />} block>编辑</ButtonPro>
+                                    <Popconfirm
+                                        title="确定删除此镜像？"
+                                        okText="删除"
+                                        cancelText="取消"
+                                    >
+                                        <ButtonPro danger icon={<DeleteOutlined />} block>删除</ButtonPro>
+                                    </Popconfirm>
+                                </div>
+                            )}
                         </CardPro>
                     </Col>
                 </Row>

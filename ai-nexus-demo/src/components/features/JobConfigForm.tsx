@@ -9,8 +9,9 @@ import CommonConfigModal from './CommonConfigModal';
 import SaveConfigModal from './SaveConfigModal';
 import ResourcePoolSelector from './ResourcePoolSelector';
 import NodeEligibilityList from './NodeEligibilityList';
+import ImageSelector from './ImageSelector';
 import { mockResourcePools, mockNodes } from '../../data/mockResources';
-import { mockImages, getSupportedArchitectures } from '../../data/mockImages';
+import { getSupportedArchitectures } from '../../data/mockImages';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -536,22 +537,7 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                         <Row gutter={24} className="mb-2">
                             <Col span={24}>
                                 <Form.Item label="基础镜像" name="image" rules={[{ required: true, message: '请选择基础镜像' }]}>
-                                    <Select
-                                        showSearch
-                                        placeholder="选择或搜索镜像"
-                                        options={mockImages.map(img => ({
-                                            label: `${img.name}:${img.version} (${img.description || ''})`,
-                                            value: `${img.name}:${img.version}`
-                                        }))}
-                                        onChange={(value) => {
-                                            // Auto-select architecture if only one is available
-                                            const supported = getSupportedArchitectures(value);
-                                            const currentArch = form.getFieldValue('arch');
-                                            if (supported.length > 0 && (!currentArch || !supported.includes(currentArch))) {
-                                                form.setFieldValue('arch', supported[0]);
-                                            }
-                                        }}
-                                    />
+                                    <ImageSelector />
                                 </Form.Item>
                             </Col>
                         </Row>
