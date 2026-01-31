@@ -11,7 +11,8 @@ import {
     MenuUnfoldOutlined,
     MenuFoldOutlined,
     SettingOutlined,
-    HddOutlined
+    HddOutlined,
+    ContainerOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 
@@ -42,6 +43,7 @@ const items: MenuItem[] = [
     getItem('推理', '/inference', <RocketOutlined />),
     getItem('模型仓库', '/models', <AppstoreAddOutlined />),
     getItem('数据集', '/datasets', <DatabaseOutlined />),
+    getItem('镜像仓库', '/images', <ContainerOutlined />),
     getItem('常用配置', '/configs', <SettingOutlined />),
     getItem('计算资源', '/resources', <HddOutlined />),
     getItem('AI-Proxy', '/proxy', <ApiOutlined />),

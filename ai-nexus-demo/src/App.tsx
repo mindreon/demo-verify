@@ -23,6 +23,7 @@ import EditConfigPage from './pages/EditConfigPage';
 import JobDetailPage from './pages/JobDetailPage';
 import ComputingResourcePage from './pages/ComputingResourcePage';
 import EvaluationPage from './pages/EvaluationPage';
+import ImageRegistryPage from './pages/ImageRegistryPage';
 
 const App: React.FC = () => {
   return (
@@ -71,6 +72,7 @@ const App: React.FC = () => {
             <Route path="inference/:id/version/:versionId" element={<InferenceVersionDetailPage />} />
             <Route path="models/*" element={<ModelPage />} />
             <Route path="datasets/*" element={<DatasetPage />} />
+            <Route path="images/*" element={<ImageRegistryPage />} />
             <Route path="configs" element={<CommonConfigPage />} />
             <Route path="configs/:id/edit" element={<EditConfigPage />} />
             <Route path="resources" element={<ComputingResourcePage />} />
