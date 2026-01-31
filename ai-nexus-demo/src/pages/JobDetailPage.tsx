@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, Table, message } from 'antd';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, message } from 'antd';
 import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -26,6 +26,7 @@ import {
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
 import ButtonPro from '../components/base/ButtonPro';
+import TablePro from '../components/base/TablePro';
 import { mockResourcePools } from '../data/mockResources';
 
 
@@ -197,38 +198,49 @@ const MonitoringPanel = ({ instance }: { instance: any }) => {
 
 
 // Mock SubTask Interface
-interface SubTask {
-    id: string;
-    name: string;
-    type: string;
-    status: 'Pending' | 'Running' | 'Completed' | 'Failed';
-    createdAt: string;
-    inputData: string;
-}
-
 const SubTaskPanel = ({ job }: { job: any }) => {
     const navigate = useNavigate();
-    const [subTasks, setSubTasks] = useState<SubTask[]>(job.subTasks || []);
+    // Resolve subtask IDs to full job details
+    const [subTasks, setSubTasks] = useState<any[]>(() => {
+        return (job.subTasks || []).map((t: any) => {
+            // If t is just an object with id, try to find full version
+            return mockJobDetails[t.id] || { ...t, key: t.id };
+        });
+    });
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [newTaskName, setNewTaskName] = useState('');
     const [newTaskType, setNewTaskType] = useState('evaluation');
 
-    // Default input data from job outputs (mock logic: pick first checkpoint or output)
+    // Default input data from job outputs
     const defaultInput = job.outputs?.find((o: any) => o.key === 'checkpoints')?.children?.[0]?.title || 'default-output';
     const [inputData, setInputData] = useState(defaultInput);
 
     const handleCreate = () => {
-        const newTask: SubTask = {
-            id: `sub-${Date.now()}`,
+        // Mock create - in reality would call API
+        // For now just add a mock ID that maps to one of our pre-generated subtasks to simulate full data
+        const newId = `sub-${Math.floor(Math.random() * 50) + 1}`;
+        const newJob = {
+            ...mockJobDetails[newId],
+            id: `sub-new-${Date.now()}`,
             name: newTaskName || `${newTaskType}-task`,
             type: newTaskType,
-            status: 'Pending',
             createdAt: new Date().toLocaleString(),
-            inputData: inputData
+            status: 'Pending'
         };
-        setSubTasks([newTask, ...subTasks]);
+
+        // fallback if random ID not found (shouldn't happen with 50 mocks)
+        if (!mockJobDetails[newId]) {
+            Object.assign(newJob, {
+                resources: 'CPU: 2 Core',
+                user: 'me',
+                image: 'nexus-ai/eval:v1'
+            });
+        }
+
+        setSubTasks([newJob, ...subTasks]);
         setIsModalOpen(false);
         setNewTaskName('');
+        message.success('子任务创建成功');
     };
 
     const taskTypes = [
@@ -238,9 +250,73 @@ const SubTaskPanel = ({ job }: { job: any }) => {
         { label: '格式转换 (Conversion)', value: 'conversion' },
     ];
 
+    // Reusing renderStatus from TrainingPage logic (simplified)
+    const renderStatus = (status: string, replicas: number, detail?: string[]) => {
+        const getStatusColor = (s: string) => {
+            if (s === 'Running') return 'processing';
+            if (s === 'Completed') return 'success';
+            if (s === 'Failed') return 'error';
+            if (s === 'Pending') return 'warning';
+            return 'default';
+        };
+        const dots = [];
+        const limit = Math.min(replicas || 1, 5);
+        for (let i = 0; i < limit; i++) {
+            const specificStatus = detail && detail[i] ? detail[i] : status;
+            dots.push(<Badge key={i} status={getStatusColor(specificStatus) as any} />);
+        }
+        return <Space size={2}>{dots}<span className="ml-1">{status}</span></Space>;
+    };
+
+    const columns: any = [
+        {
+            title: '任务名称',
+            dataIndex: 'name',
+            key: 'name',
+            width: 200,
+            render: (text: string, record: any) => (
+                <a onClick={() => navigate(`/${record.type}/${record.id}`)} className="font-medium text-tech-blue hover:underline cursor-pointer">{text}</a>
+            )
+        },
+        {
+            title: '类型',
+            dataIndex: 'type',
+            key: 'type',
+            render: (type: string) => {
+                const match = taskTypes.find(t => t.value === type);
+                return <Tag>{match ? match.label.split(' ')[0] : type}</Tag>;
+            }
+        },
+        {
+            title: '状态',
+            dataIndex: 'status',
+            key: 'status',
+            width: 150,
+            render: (status: string, record: any) => renderStatus(status, record.replicas, record.replicaDetail)
+        },
+        {
+            title: '实例数',
+            dataIndex: 'replicas',
+            key: 'replicas',
+            render: (replicas: number) => <span className="bg-gray-100 px-2 py-0.5 rounded text-xs text-gray-600">{replicas || 1} 实例</span>
+        },
+        { title: '镜像', dataIndex: 'image', key: 'image', ellipsis: true },
+        { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', ellipsis: true },
+        {
+            title: '操作',
+            key: 'action',
+            width: 120,
+            render: (_: unknown, record: any) => (
+                <Space size="small">
+                    <ButtonPro size="small" type="link" danger disabled={record.status === 'Running'}>删除</ButtonPro>
+                </Space>
+            ),
+        },
+    ];
+
     return (
-        <div className="min-h-[600px] flex flex-col gap-6 animate-fade-in">
-            <CardPro>
+        <div className="min-h-[400px] flex flex-col gap-6 animate-fade-in">
+            <CardPro className="shadow-sm">
                 <div className="flex justify-between items-center mb-6">
                     <div>
                         <h3 className="text-lg font-bold text-gray-800">子任务管理</h3>
@@ -251,69 +327,16 @@ const SubTaskPanel = ({ job }: { job: any }) => {
                     </ButtonPro>
                 </div>
 
-                {subTasks.length === 0 ? (
-                    <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={<span className="text-gray-400">暂无子任务，点击右上角创建</span>}
-                    />
-                ) : (
-                    <Table
-                        dataSource={subTasks}
-                        rowKey="id"
-                        pagination={false}
-                        size="middle"
-                        columns={[
-                            {
-                                title: '任务名称',
-                                dataIndex: 'name',
-                                key: 'name',
-                                render: (text: string, record: SubTask) => (
-                                    <a onClick={() => navigate(`/${record.type}/${record.id}`)} className="font-medium text-tech-blue hover:underline cursor-pointer">
-                                        {text}
-                                    </a>
-                                ),
-                            },
-                            {
-                                title: '类型',
-                                dataIndex: 'type',
-                                key: 'type',
-                                render: (type: string) => {
-                                    const match = taskTypes.find(t => t.value === type);
-                                    return <Tag>{match ? match.label.split(' ')[0] : type}</Tag>;
-                                },
-                            },
-                            {
-                                title: '状态',
-                                dataIndex: 'status',
-                                key: 'status',
-                                render: (status: string) => <Badge status={status === 'Running' ? 'processing' : (status === 'Completed' ? 'success' : 'default')} text={status} />,
-                            },
-                            {
-                                title: '创建时间',
-                                dataIndex: 'createdAt',
-                                key: 'createdAt',
-                            },
-                            {
-                                title: '输入数据',
-                                dataIndex: 'inputData',
-                                key: 'inputData',
-                                render: (text: string) => <span className="font-mono text-xs text-gray-500">{text}</span>,
-                            },
-                            {
-                                title: '操作',
-                                key: 'action',
-                                render: (_: unknown, record: SubTask) => (
-                                    <ButtonPro size="small" type="text" danger disabled={record.status === 'Running'}>
-                                        删除
-                                    </ButtonPro>
-                                ),
-                            },
-                        ]}
-                    />
-                )}
+                <TablePro
+                    dataSource={subTasks}
+                    columns={columns}
+                    rowKey="id"
+                    pagination={{ pageSize: 5 }}
+                    size="middle"
+                />
             </CardPro>
 
-            {/* Create Modal Mock (using absolute div for simplicity instead of full Antd Modal to avoid context issues in preview if any) */}
+            {/* Create Modal */}
             {isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
                     <div className="bg-white rounded-xl shadow-2xl w-[500px] overflow-hidden">
@@ -331,7 +354,6 @@ const SubTaskPanel = ({ job }: { job: any }) => {
                                     options={taskTypes}
                                 />
                             </div>
-
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">任务名称</label>
                                 <input
@@ -342,7 +364,6 @@ const SubTaskPanel = ({ job }: { job: any }) => {
                                     onChange={e => setNewTaskName(e.target.value)}
                                 />
                             </div>
-
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">输入数据 (源自当前任务)</label>
                                 <div className="flex gap-2">
@@ -359,7 +380,6 @@ const SubTaskPanel = ({ job }: { job: any }) => {
                                 </div>
                                 <p className="text-xs text-gray-400 mt-1">系统已自动关联当前任务的输出目录</p>
                             </div>
-
                         </div>
                         <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
                             <ButtonPro onClick={() => setIsModalOpen(false)}>取消</ButtonPro>
@@ -403,7 +423,7 @@ const JobDetailPage: React.FC = () => {
     const job = mockJobData[effectiveId] || mockJobData['1'];
 
     // Pre-select the first instance
-    React.useEffect(() => {
+    useEffect(() => {
         if (job && job.instances && job.instances.length > 0 && !selectedInstanceName) {
             setSelectedInstanceName(job.instances[0].name);
         }

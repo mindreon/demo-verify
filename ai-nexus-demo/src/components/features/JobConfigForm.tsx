@@ -129,10 +129,9 @@ const DatasetSelector: React.FC<{ value?: string[] | string; onChange?: (value: 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [tempValue, setTempValue] = useState<string[]>(safeValue);
 
-    // Sync tempValue when value changes
-    useEffect(() => {
-        setTempValue(safeValue);
-    }, [safeValue]);
+    // Sync tempValue when value changes - Removed to prevent infinite loop
+    // tempValue is initialized on modal open
+
 
     // Mock Datasets
     const datasets = [

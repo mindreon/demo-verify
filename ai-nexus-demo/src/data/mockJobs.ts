@@ -183,7 +183,44 @@ const generateJobs = (type: JobDetail['type'], count: number, prefix: string): J
             lossData: Array.from({ length: 10 }, (_, k) => ({ epoch: k + 1, loss: Math.random() * 2 })),
             instances: generateInstances(replicaCount, id),
             logs: generateLogs(200, createdAt),
-            outputs: []
+            outputs: [
+                {
+                    title: 'Checkpoints',
+                    key: 'checkpoints',
+                    children: Array.from({ length: 5 }, (_, k) => ({
+                        title: `checkpoint-epoch-${k * 10}.pt`,
+                        key: `ckpt-${k}`,
+                        isLeaf: true
+                    }))
+                },
+                {
+                    title: 'Logs & Metrics',
+                    key: 'logs-metrics',
+                    children: [
+                        { title: 'training.log', key: 'train-log', isLeaf: true },
+                        { title: 'events.out.tfevents', key: 'tf-events', isLeaf: true },
+                        { title: 'system_metrics.json', key: 'sys-metrics', isLeaf: true }
+                    ]
+                },
+                {
+                    title: 'Model Artifacts',
+                    key: 'artifacts',
+                    children: [
+                        { title: 'pydantic_model.bin', key: 'model-bin', isLeaf: true },
+                        { title: 'config.json', key: 'cfg-json', isLeaf: true },
+                        { title: 'tokenizer.model', key: 'tok-model', isLeaf: true }
+                    ]
+                }
+            ],
+            subTasks: Array.from({ length: 10 }, (_, k) => ({
+                id: `sub-${k + 1}`,
+                name: `SubTask-${k + 1}-Worker-${k % 4}`,
+                status: ['Completed', 'Running', 'Pending', 'Failed'][Math.floor(Math.random() * 4)],
+                progress: Math.floor(Math.random() * 100),
+                startTime: formatTime(new Date(startedAt.getTime() + k * 60000)),
+                endTime: formatTime(new Date(startedAt.getTime() + (k + 5) * 60000)),
+                node: `worker-${k % 4}`
+            }))
         });
     }
     return jobs;
@@ -194,8 +231,11 @@ export const mockFineTuneJobs = generateJobs('finetune', 20, 'ft');
 export const mockEvaluationJobs = generateJobs('evaluation', 20, 'eval');
 export const mockDevJobs = generateJobs('development', 20, 'dev');
 
+// Generate 50 subtasks to cover potential references
+export const mockSubTaskJobs = generateJobs('evaluation', 50, 'sub');
+
 // Create a map for detail lookup
 export const mockJobDetails: Record<string, JobDetail> = {};
-[...mockTrainingJobs, ...mockFineTuneJobs, ...mockEvaluationJobs, ...mockDevJobs].forEach(job => {
+[...mockTrainingJobs, ...mockFineTuneJobs, ...mockEvaluationJobs, ...mockDevJobs, ...mockSubTaskJobs].forEach(job => {
     mockJobDetails[job.id] = job;
 });
