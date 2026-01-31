@@ -117,12 +117,12 @@ const ImageSelector: React.FC<ImageSelectorProps> = ({ value, onChange }) => {
                 open={isModalOpen}
                 onCancel={() => setIsModalOpen(false)}
                 footer={null}
-                width={1000}
+                width={1200}
                 bodyStyle={{ padding: 0 }}
             >
-                <div className="flex h-[600px]">
+                <div className="flex h-[650px]">
                     {/* 左侧筛选器 */}
-                    <div className="w-48 border-r border-gray-100 p-4 bg-gray-50/50 overflow-y-auto">
+                    <div className="w-56 border-r border-gray-100 p-4 bg-gray-50/50 overflow-y-auto flex-shrink-0">
                         <div className="flex justify-between items-center mb-3">
                             <span className="text-sm font-medium text-gray-700">筛选</span>
                             {hasFilters && (
