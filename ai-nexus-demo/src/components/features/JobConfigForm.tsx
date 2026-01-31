@@ -56,6 +56,7 @@ interface JobConfigFormProps {
     showSaveButton?: boolean;
     readOnly?: boolean;
     hideResources?: boolean;
+    children?: React.ReactNode;
 }
 
 // Local mock data removed in favor of shared mockResources.ts
@@ -434,7 +435,7 @@ const ParameterTemplateModal: React.FC<{ onSelect: (params: ParameterItem[]) => 
     );
 };
 
-const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false, readOnly = false, hideResources = false }) => {
+const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = false, readOnly = false, hideResources = false, children }) => {
     // Watch resourcePool directly
     const selectedPoolId = Form.useWatch('resourcePool', form);
     const [isCommonConfigModalOpen, setIsCommonConfigModalOpen] = useState(false);
@@ -541,6 +542,10 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                             </ButtonPro>
                         </div>
                     )}
+
+
+                    {/* Injected Content (e.g. Training Task Selector) */}
+                    {children}
 
                     {/* Section 1: Basic Configuration (Merged with Algorithm) */}
                     <CardPro
