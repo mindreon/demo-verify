@@ -649,8 +649,7 @@ const ImageRegistryList: React.FC = () => {
                                                     checked={showOfficialOnly}
                                                     onChange={e => setShowOfficialOnly(e.target.checked)}
                                                 >
-                                                    <span className="text-sm flex items-center gap-1">
-                                                        <CheckCircleOutlined className="text-blue-500" />
+                                                    <span className="text-sm">
                                                         Official Image
                                                     </span>
                                                 </Checkbox>
