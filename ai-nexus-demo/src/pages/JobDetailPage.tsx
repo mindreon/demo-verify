@@ -457,15 +457,15 @@ const JobDetailPage: React.FC = () => {
 
         if (type === 'json' || type === 'log' || title.endsWith('.json') || title.endsWith('.txt') || title.endsWith('.log')) {
             return (
-                <div className="h-full flex flex-col">
+                <div className="flex flex-col">
                     <div className="bg-gray-800 text-gray-300 px-4 py-2 text-xs font-mono rounded-t-lg flex justify-between items-center">
                         <span>{title}</span>
                         <span className="opacity-60">{selectedFile.size || 'Unknown Size'}</span>
                     </div>
-                    <div className="flex-1 bg-[#1e1e1e] p-4 rounded-b-lg overflow-auto font-mono text-sm text-green-400 leading-relaxed shadow-inner custom-scrollbar">
+                    <div className="bg-[#1e1e1e] p-4 rounded-b-lg font-mono text-sm text-green-400 leading-relaxed shadow-inner">
                         {/* Mock Content */}
                         {type === 'json' ? (
-                            <pre>{`{
+                            <pre className="whitespace-pre-wrap break-words">{`{
   "learning_rate": 2e-5,
   "batch_size": 32,
   "epochs": 10,
@@ -473,7 +473,7 @@ const JobDetailPage: React.FC = () => {
   "seed": 42
 }`}</pre>
                         ) : (
-                            <pre>{`[2024-05-20 14:00:01] INFO: Starting training...
+                            <pre className="whitespace-pre-wrap break-words">{`[2024-05-20 14:00:01] INFO: Starting training...
 [2024-05-20 14:00:05] INFO: Epoch 1/10 | Loss: 2.543 | Acc: 40.1%
 [2024-05-20 14:05:12] INFO: Epoch 2/10 | Loss: 2.102 | Acc: 55.4%
 [2024-05-20 14:10:23] INFO: Checkpoint saved to checkpoints/checkpoint-200.pt
@@ -914,8 +914,8 @@ const JobDetailPage: React.FC = () => {
             key: 'outputs',
             label: <span><FolderOutlined className="mr-1" />产出</span>,
             children: (
-                <Card className="shadow-sm min-h-[500px]" bodyStyle={{ padding: 0, height: '500px' }}>
-                    <div className="flex h-full">
+                <Card className="shadow-sm min-h-[500px]" bodyStyle={{ padding: 0 }}>
+                    <div className="flex min-h-[500px]">
                         {/* Left Tree */}
                         <div className="w-1/3 border-r border-gray-200 overflow-y-auto p-4 bg-gray-50/50">
                             <div className="text-xs font-bold text-gray-500 uppercase mb-3 px-2">File Navigator</div>
@@ -936,7 +936,7 @@ const JobDetailPage: React.FC = () => {
                         </div>
 
                         {/* Right Preview */}
-                        <div className="flex-1 bg-white p-6 overflow-hidden">
+                        <div className="flex-1 bg-white p-6">
                             {renderPreview()}
                         </div>
                     </div>
