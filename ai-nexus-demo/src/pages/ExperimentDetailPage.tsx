@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Card, Tag, Tabs, Breadcrumb, Space, Tree, Empty } from 'antd';
+import { Card, Tag, Tabs, Breadcrumb, Space, Tree } from 'antd';
 import {
     ArrowLeftOutlined,
     DownloadOutlined,
-    FileTextOutlined,
-    FileImageOutlined,
     BarChartOutlined,
+    FileImageOutlined,
     CheckCircleOutlined,
     SyncOutlined,
     FolderOutlined,
@@ -14,7 +13,7 @@ import {
     FileOutlined,
     CodeOutlined,
 } from '@ant-design/icons';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import PageContainer from '../components/base/PageContainer';
 import ButtonPro from '../components/base/ButtonPro';
 
@@ -26,13 +25,13 @@ const mockDetailData = {
     title: 'Llama-3-8b Fine-tuning Accuracy',
     status: 'success',
     metrics: [
-        { name: 'Epoch 1', accuracy: 40, loss: 2.5 },
-        { name: 'Epoch 2', accuracy: 55, loss: 2.1 },
-        { name: 'Epoch 3', accuracy: 68, loss: 1.8 },
-        { name: 'Epoch 4', accuracy: 75, loss: 1.5 },
-        { name: 'Epoch 5', accuracy: 82, loss: 1.2 },
-        { name: 'Epoch 6', accuracy: 88, loss: 0.9 },
-        { name: 'Epoch 7', accuracy: 92.5, loss: 0.6 },
+        { name: 'Epoch 1', accuracy: 40, loss: 2.5, learning_rate: 5e-5, grad_norm: 2.1, steps_per_sec: 1.2 },
+        { name: 'Epoch 2', accuracy: 55, loss: 2.1, learning_rate: 4.5e-5, grad_norm: 1.8, steps_per_sec: 1.3 },
+        { name: 'Epoch 3', accuracy: 68, loss: 1.8, learning_rate: 4e-5, grad_norm: 1.5, steps_per_sec: 1.25 },
+        { name: 'Epoch 4', accuracy: 75, loss: 1.5, learning_rate: 3.5e-5, grad_norm: 1.2, steps_per_sec: 1.4 },
+        { name: 'Epoch 5', accuracy: 82, loss: 1.2, learning_rate: 3e-5, grad_norm: 1.0, steps_per_sec: 1.35 },
+        { name: 'Epoch 6', accuracy: 88, loss: 0.9, learning_rate: 2.5e-5, grad_norm: 0.8, steps_per_sec: 1.45 },
+        { name: 'Epoch 7', accuracy: 92.5, loss: 0.6, learning_rate: 2e-5, grad_norm: 0.6, steps_per_sec: 1.5 },
     ],
     // Tree Structure for Outputs
     outputs: [
@@ -74,7 +73,7 @@ const ExperimentDetailPage: React.FC = () => {
     const isSuccess = mockDetailData.status === 'success';
 
     // Handle Tree Selection
-    const onSelect = (selectedKeys: React.Key[], info: any) => {
+    const onSelect = (_: React.Key[], info: any) => {
         if (info.node.isLeaf) {
             setSelectedFile(info.node);
         } else {
@@ -205,62 +204,55 @@ const ExperimentDetailPage: React.FC = () => {
                         key: 'charts',
                         label: <span><BarChartOutlined /> 核心指标</span>,
                         children: (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                {/* Chart 1: Accuracy */}
-                                <Card title="Accuracy Trend" className="shadow-sm">
-                                    <div className="h-80">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <LineChart data={mockDetailData.metrics}>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                                <XAxis dataKey="name" />
-                                                <YAxis />
-                                                <Tooltip
-                                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                                />
-                                                <Legend />
-                                                <Line
-                                                    type="monotone"
-                                                    dataKey="accuracy"
-                                                    stroke="#1677ff"
-                                                    strokeWidth={3}
-                                                    dot={{ r: 4, strokeWidth: 2 }}
-                                                    activeDot={{ r: 6 }}
-                                                />
-                                            </LineChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </Card>
-
-                                {/* Chart 2: Loss */}
-                                <Card title="Loss Trend" className="shadow-sm">
-                                    <div className="h-80">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <AreaChart data={mockDetailData.metrics}>
-                                                <defs>
-                                                    <linearGradient id="colorLoss" x1="0" y1="0" x2="0" y2="1">
-                                                        <stop offset="5%" stopColor="#ff7043" stopOpacity={0.2} />
-                                                        <stop offset="95%" stopColor="#ff7043" stopOpacity={0} />
-                                                    </linearGradient>
-                                                </defs>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                                <XAxis dataKey="name" />
-                                                <YAxis />
-                                                <Tooltip
-                                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                                />
-                                                <Legend />
-                                                <Area
-                                                    type="monotone"
-                                                    dataKey="loss"
-                                                    stroke="#ff7043"
-                                                    fillOpacity={1}
-                                                    fill="url(#colorLoss)"
-                                                    strokeWidth={2}
-                                                />
-                                            </AreaChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </Card>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                {[
+                                    { title: 'Loss', dataKey: 'loss', color: '#ff7043' },
+                                    { title: 'Accuracy', dataKey: 'accuracy', color: '#1677ff' },
+                                    { title: 'Learning Rate', dataKey: 'learning_rate', color: '#52c41a' },
+                                    { title: 'Gradient Norm', dataKey: 'grad_norm', color: '#faad14' },
+                                    { title: 'Steps / Sec', dataKey: 'steps_per_sec', color: '#722ed1' },
+                                ].map((metric) => (
+                                    <Card
+                                        key={metric.dataKey}
+                                        title={<span className="text-sm font-medium text-gray-600">{metric.title}</span>}
+                                        size="small"
+                                        className="shadow-sm hover:shadow-md transition-shadow"
+                                        bodyStyle={{ padding: '12px' }}
+                                    >
+                                        <div className="h-48">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <LineChart data={mockDetailData.metrics}>
+                                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                                    <XAxis
+                                                        dataKey="name"
+                                                        tick={{ fontSize: 10 }}
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                        interval="preserveStartEnd"
+                                                    />
+                                                    <YAxis
+                                                        tick={{ fontSize: 10 }}
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                        width={30}
+                                                    />
+                                                    <Tooltip
+                                                        contentStyle={{ borderRadius: '4px', border: 'none', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', fontSize: '12px' }}
+                                                        itemStyle={{ padding: 0 }}
+                                                    />
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey={metric.dataKey}
+                                                        stroke={metric.color}
+                                                        strokeWidth={2}
+                                                        dot={false}
+                                                        activeDot={{ r: 4 }}
+                                                    />
+                                                </LineChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    </Card>
+                                ))}
                             </div>
                         )
                     },
