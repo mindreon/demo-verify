@@ -725,10 +725,10 @@ const JobConfigForm: React.FC<JobConfigFormProps> = ({ form, showSaveButton = fa
                                     {/* Platform Defaults */}
                                     {['AI_NEXUS_CODE', 'AI_NEXUS_USERDATA', 'AI_NEXUS_OUTPUT', 'AI_NEXUS_TEAMDATA'].map((key) => {
                                         const pathMap: Record<string, string> = {
-                                            'AI_NEXUS_CODE': '/home/apulis-dev/code',
-                                            'AI_NEXUS_USERDATA': '/home/apulis-dev/userdata',
-                                            'AI_NEXUS_OUTPUT': '/home/apulis-dev/outputs',
-                                            'AI_NEXUS_TEAMDATA': '/home/apulis-dev/teamdata'
+                                            'AI_NEXUS_CODE': '/home/mindreon-dev/code',
+                                            'AI_NEXUS_USERDATA': '/home/mindreon-dev/userdata',
+                                            'AI_NEXUS_OUTPUT': '/home/mindreon-dev/outputs',
+                                            'AI_NEXUS_TEAMDATA': '/home/mindreon-dev/teamdata'
                                         };
                                         const descMap: Record<string, string> = {
                                             'AI_NEXUS_CODE': '代码文件夹',
