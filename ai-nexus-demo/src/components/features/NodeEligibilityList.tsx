@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Modal, Tag, Badge, Progress, Table, Tooltip } from 'antd';
-import { CheckCircleOutlined, CloseCircleOutlined, DesktopOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, CloseCircleOutlined, DesktopOutlined } from '@ant-design/icons';
 import type { NodeInfo } from '../../types/resource';
 
 

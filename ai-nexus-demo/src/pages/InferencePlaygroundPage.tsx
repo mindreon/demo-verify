@@ -13,12 +13,12 @@ import {
     UserOutlined,
     SettingOutlined,
     CloseOutlined,
-    MessageOutlined,
+
     FileImageOutlined,
     CodeOutlined,
 } from '@ant-design/icons';
 import PageContainer from '../components/base/PageContainer';
-import CardPro from '../components/base/CardPro';
+
 import ButtonPro from '../components/base/ButtonPro';
 import { getInferenceService, getInferenceSessions } from '../data/mockInference';
 import type { InferenceService, InferenceSession, InferenceMessage } from '../types/inferenceTypes';
