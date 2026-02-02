@@ -40,6 +40,7 @@ const items: MenuItem[] = [
     getItem('训练', '/training', <ExperimentOutlined />),
     getItem('微调', '/finetune', <ExperimentOutlined />),
     getItem('评估', '/evaluation', <ExperimentOutlined />),
+    getItem('实验/产出', '/experiments', <ExperimentOutlined />),
     getItem('推理', '/inference', <RocketOutlined />),
     getItem('模型仓库', '/models', <AppstoreAddOutlined />),
     getItem('数据集', '/datasets', <DatabaseOutlined />),

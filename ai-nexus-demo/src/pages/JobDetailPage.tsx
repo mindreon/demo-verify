@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, message } from 'antd';
+import { Breadcrumb, Tabs, Tag, Badge, Descriptions, Progress, Tree, Empty, Row, Col, Space, Radio, Select, message, Card } from 'antd';
 import { AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -21,7 +21,9 @@ import {
     PlusOutlined,
 
     BugOutlined,
-    DashboardOutlined, // Added Dashboard icon
+    DashboardOutlined,
+    DownloadOutlined,
+    FileImageOutlined,
 } from '@ant-design/icons';
 import PageContainer from '../components/base/PageContainer';
 import CardPro from '../components/base/CardPro';
@@ -415,6 +417,86 @@ const JobDetailPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState('instances');
     const [detailView, setDetailView] = useState('connection');
     const [selectedInstanceName, setSelectedInstanceName] = useState<string>('');
+    const [selectedFile, setSelectedFile] = useState<any>(null);
+
+    // Handle Tree Selection
+    const onSelect = (_: React.Key[], info: any) => {
+        if (info.node.isLeaf) {
+            setSelectedFile(info.node);
+        } else {
+            setSelectedFile(null); // Deselect if folder
+        }
+    };
+
+    // Render Preview Content
+    const renderPreview = () => {
+        if (!selectedFile) {
+            return (
+                <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                    <FolderOutlined className="text-5xl mb-4 text-gray-300" />
+                    <p>Select a file from the tree to preview</p>
+                </div>
+            );
+        }
+
+        const { type, title } = selectedFile;
+
+        if (type === 'image' || title.endsWith('.png') || title.endsWith('.jpg')) {
+            return (
+                <div className="flex flex-col items-center justify-center h-full bg-gray-900/5 rounded-lg border border-gray-200 p-4">
+                    <div className="bg-white p-2 shadow-sm rounded border border-gray-100">
+                        {/* Placeholder for actual image */}
+                        <div className="w-[400px] h-[300px] bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center text-gray-400">
+                            [Image Preview: {title}]
+                        </div>
+                    </div>
+                    <p className="mt-4 text-gray-500 font-mono text-sm">{title}</p>
+                </div>
+            );
+        }
+
+        if (type === 'json' || type === 'log' || title.endsWith('.json') || title.endsWith('.txt') || title.endsWith('.log')) {
+            return (
+                <div className="h-full flex flex-col">
+                    <div className="bg-gray-800 text-gray-300 px-4 py-2 text-xs font-mono rounded-t-lg flex justify-between items-center">
+                        <span>{title}</span>
+                        <span className="opacity-60">{selectedFile.size || 'Unknown Size'}</span>
+                    </div>
+                    <div className="flex-1 bg-[#1e1e1e] p-4 rounded-b-lg overflow-auto font-mono text-sm text-green-400 leading-relaxed shadow-inner custom-scrollbar">
+                        {/* Mock Content */}
+                        {type === 'json' ? (
+                            <pre>{`{
+  "learning_rate": 2e-5,
+  "batch_size": 32,
+  "epochs": 10,
+  "optimizer": "adamw",
+  "seed": 42
+}`}</pre>
+                        ) : (
+                            <pre>{`[2024-05-20 14:00:01] INFO: Starting training...
+[2024-05-20 14:00:05] INFO: Epoch 1/10 | Loss: 2.543 | Acc: 40.1%
+[2024-05-20 14:05:12] INFO: Epoch 2/10 | Loss: 2.102 | Acc: 55.4%
+[2024-05-20 14:10:23] INFO: Checkpoint saved to checkpoints/checkpoint-200.pt
+...
+`}</pre>
+                        )}
+                    </div>
+                </div>
+            )
+        }
+
+        // Default / Binary / Model
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-gray-500">
+                <FileOutlined className="text-5xl mb-4 text-blue-200" />
+                <p className="text-lg font-medium text-gray-700">{title}</p>
+                <p className="text-sm text-gray-400 mb-6">{selectedFile.size || 'Unknown Size'}</p>
+                <ButtonPro type="primary" icon={<DownloadOutlined />} gradient>
+                    Download File
+                </ButtonPro>
+            </div>
+        )
+    }
 
     // Mock Data Logic
     // If we're in development mode and the ID is '1' (common mock ID), map it to 'dev-1' for better demo data
@@ -832,25 +914,33 @@ const JobDetailPage: React.FC = () => {
             key: 'outputs',
             label: <span><FolderOutlined className="mr-1" />产出</span>,
             children: (
-                <CardPro title="输出目录" className="shadow-sm">
-                    <div className="flex gap-6">
-                        <div className="w-1/3">
+                <Card className="shadow-sm min-h-[500px]" bodyStyle={{ padding: 0, height: '500px' }}>
+                    <div className="flex h-full">
+                        {/* Left Tree */}
+                        <div className="w-1/3 border-r border-gray-200 overflow-y-auto p-4 bg-gray-50/50">
+                            <div className="text-xs font-bold text-gray-500 uppercase mb-3 px-2">File Navigator</div>
                             <Tree
                                 showLine
                                 showIcon
                                 defaultExpandAll
                                 treeData={job.outputs}
-                                icon={(props: any) => props.isLeaf ? <FileOutlined /> : <FolderOpenOutlined />}
+                                onSelect={onSelect}
+                                icon={(props: any) => {
+                                    if (!props.isLeaf) return <FolderOpenOutlined className="text-blue-400" />;
+                                    if (props.title.toString().endsWith('.png')) return <FileImageOutlined className="text-purple-500" />;
+                                    if (props.title.toString().endsWith('.json') || props.title.toString().endsWith('.log')) return <CodeOutlined className="text-orange-500" />;
+                                    return <FileOutlined className="text-gray-400" />;
+                                }}
+                                className="bg-transparent"
                             />
                         </div>
-                        <div className="flex-1 bg-gray-50 rounded-lg p-6 flex items-center justify-center text-gray-400">
-                            <div className="text-center">
-                                <FolderOutlined className="text-4xl mb-2" />
-                                <div>选择文件查看详情</div>
-                            </div>
+
+                        {/* Right Preview */}
+                        <div className="flex-1 bg-white p-6 overflow-hidden">
+                            {renderPreview()}
                         </div>
                     </div>
-                </CardPro>
+                </Card>
             ),
         },
         ...((type === 'training' || type === 'finetune') ? [{

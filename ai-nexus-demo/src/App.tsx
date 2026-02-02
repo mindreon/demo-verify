@@ -25,6 +25,8 @@ import ComputingResourcePage from './pages/ComputingResourcePage';
 import EvaluationPage from './pages/EvaluationPage';
 import CreateEvaluationPage from './pages/CreateEvaluationPage';
 import ImageRegistryPage from './pages/ImageRegistryPage';
+import ExperimentPage from './pages/ExperimentPage';
+import ExperimentDetailPage from './pages/ExperimentDetailPage';
 
 const App: React.FC = () => {
   return (
@@ -66,6 +68,8 @@ const App: React.FC = () => {
             <Route path="compression/:id" element={<JobDetailPage />} />
             <Route path="deployment/:id" element={<JobDetailPage />} />
             <Route path="conversion/:id" element={<JobDetailPage />} />
+            <Route path="experiments" element={<ExperimentPage />} />
+            <Route path="experiments/:id" element={<ExperimentDetailPage />} />
             <Route path="inference" element={<InferencePage />} />
             <Route path="inference/new" element={<CreateInferencePage />} />
             <Route path="inference/:id" element={<InferenceDetailPage />} />

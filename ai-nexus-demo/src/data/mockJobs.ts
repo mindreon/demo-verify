@@ -190,25 +190,36 @@ const generateJobs = (type: JobDetail['type'], count: number, prefix: string): J
                     children: Array.from({ length: 5 }, (_, k) => ({
                         title: `checkpoint-epoch-${k * 10}.pt`,
                         key: `ckpt-${k}`,
-                        isLeaf: true
+                        isLeaf: true,
+                        type: 'model',
+                        size: '2.5 GB'
                     }))
                 },
                 {
                     title: 'Logs & Metrics',
                     key: 'logs-metrics',
                     children: [
-                        { title: 'training.log', key: 'train-log', isLeaf: true },
-                        { title: 'events.out.tfevents', key: 'tf-events', isLeaf: true },
-                        { title: 'system_metrics.json', key: 'sys-metrics', isLeaf: true }
+                        { title: 'training.log', key: 'train-log', isLeaf: true, type: 'log', size: '15 MB' },
+                        { title: 'events.out.tfevents', key: 'tf-events', isLeaf: true, type: 'log', size: '45 MB' },
+                        { title: 'system_metrics.json', key: 'sys-metrics', isLeaf: true, type: 'json', size: '1.2 MB' }
+                    ]
+                },
+                {
+                    title: 'Visualizations',
+                    key: 'visualizations',
+                    children: [
+                        { title: 'loss_curve.png', key: 'loss-curve', isLeaf: true, type: 'image', size: '850 KB' },
+                        { title: 'accuracy_chart.png', key: 'acc-chart', isLeaf: true, type: 'image', size: '920 KB' },
+                        { title: 'confusion_matrix.png', key: 'conf-matrix', isLeaf: true, type: 'image', size: '1.5 MB' }
                     ]
                 },
                 {
                     title: 'Model Artifacts',
                     key: 'artifacts',
                     children: [
-                        { title: 'pydantic_model.bin', key: 'model-bin', isLeaf: true },
-                        { title: 'config.json', key: 'cfg-json', isLeaf: true },
-                        { title: 'tokenizer.model', key: 'tok-model', isLeaf: true }
+                        { title: 'pydantic_model.bin', key: 'model-bin', isLeaf: true, type: 'model', size: '500 MB' },
+                        { title: 'config.json', key: 'cfg-json', isLeaf: true, type: 'json', size: '4 KB' },
+                        { title: 'tokenizer.model', key: 'tok-model', isLeaf: true, type: 'model', size: '2 MB' }
                     ]
                 }
             ],
